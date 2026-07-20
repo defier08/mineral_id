@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Mineral } from '@/types/mineral'
+
+const props = defineProps<{
+  mineral: Mineral
+}>()
+
+const emit = defineEmits<{
+  click: [mineral: Mineral]
+}>()
+
+// 矿物大类对应的色块条颜色
+const classColors: Record<string, string> = {
+  silicate: '#3D8B6E',
+  carbonate: '#7A5A8E',
+  oxide: '#B0473A',
+  sulfide: '#C9A24B',
+  halide: '#5E9EA0',
+  sulfate: '#D4824B',
+  native: '#E8E4D8',
+  phosphate: '#7A6F5E',
+  borate: '#9A5A4B',
+}
+
+const accentColor = computed(() => classColors[props.mineral.mineral_class] || '#9A968A')
+
+const hardnessRange = computed(() => {
+  const lo = props.mineral.hardness_min
+  const hi = props.mineral.hardness_max
+  if (lo == null && hi == null) return '—'
+  if (lo === hi) return `${lo}`
+  return `${lo} – ${hi}`
+})
+</script>
+
+<template>
+  <article
+    class="mineral-card overflow-hidden cursor-pointer group transition-all hover:-translate-y-1 hover:border-chalcopyrite/40 hover:shadow-xl hover:shadow-chalcopyrite/10"
+    @click="emit('click', mineral)"
+  >
+    <!-- 顶部色块条 -->
+    <div class="h-1.5" :style="{ background: accentColor }" />
+
+    <div class="p-5">
+      <div class="flex items-baseline justify-between gap-2 mb-1">
+        <h3 class="font-display text-2xl text-parchment group-hover:text-chalcopyrite transition-colors">
+          {{ mineral.name_zh }}
+        </h3>
+        <span
+          class="text-[9px] tracking-wider-2 uppercase font-mono px-1.5 py-0.5 rounded-sm"
+          :style="{
+            color: accentColor,
+            border: `1px solid ${accentColor}40`,
+          }"
+        >
+          {{ mineral.mineral_class }}
+        </span>
+      </div>
+      <p class="font-mono text-xs text-parchment-dim mb-3">{{ mineral.name_en }}</p>
+
+      <!-- 化学式 -->
+      <p class="font-mono text-sm text-chalcopyrite/80 mb-4">{{ mineral.formula }}</p>
+
+      <!-- 关键参数 -->
+      <dl class="grid grid-cols-3 gap-3 text-xs">
+        <div>
+          <dt class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mb-0.5">硬度</dt>
+          <dd class="font-mono text-parchment">{{ hardnessRange }}</dd>
+        </div>
+        <div>
+          <dt class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mb-0.5">晶系</dt>
+          <dd class="font-mono text-parchment truncate">{{ mineral.crystal_system || '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mb-0.5">光泽</dt>
+          <dd class="font-mono text-parchment truncate">{{ mineral.luster || '—' }}</dd>
+        </div>
+      </dl>
+
+      <!-- 颜色色块 -->
+      <div v-if="mineral.color_typical.length > 0" class="mt-4 flex items-center gap-1.5">
+        <span class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mr-1">色</span>
+        <span
+          v-for="c in mineral.color_typical.slice(0, 5)"
+          :key="c"
+          class="inline-block w-2.5 h-2.5 rounded-full border border-parchment/20"
+          :style="{ background: 'currentColor', color: 'var(--parchment-dim)' }"
+          :title="c"
+        />
+      </div>
+    </div>
+  </article>
+</template>

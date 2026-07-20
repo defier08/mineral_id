@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: mineral-id
+Version: 0.1.0
+Summary: Multimodal mineral/rock identification system
+Requires-Python: >=3.13
+Requires-Dist: pymongo<5,>=4.8
+Requires-Dist: motor<4,>=3.5
+Requires-Dist: numpy>=2.0
+Requires-Dist: scipy>=1.13
+Requires-Dist: fastapi<1,>=0.115
+Requires-Dist: uvicorn[standard]<1,>=0.32
+Requires-Dist: pydantic<3,>=2.9

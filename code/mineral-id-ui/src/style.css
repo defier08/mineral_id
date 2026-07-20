@@ -1,0 +1,187 @@
+/* 字体 — @fontsource Variable 字重内置（必须放在最前） */
+@import "@fontsource-variable/cormorant-garamond";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/jetbrains-mono";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* 矿脉背景与羊皮纸前景 */
+  --ink-900: #0E0F0C;
+  --ink-800: #1A1C18;
+  --ink-700: #232520;
+  --ink-600: #33352E;
+  --parchment: #E8E4D8;
+  --parchment-dim: #9A968A;
+  --parchment-faint: #5E5C53;
+
+  /* 矿物强调色 */
+  --malachite: #3D8B6E;
+  --hematite: #B0473A;
+  --chalcopyrite: #C9A24B;
+  --amethyst: #7A5A8E;
+
+  color-scheme: dark;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--ink-900);
+  color: var(--parchment);
+  font-family: "Manrope Variable", system-ui, sans-serif;
+  line-height: 1.55;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(122, 90, 142, 0.10), transparent 60%),
+    radial-gradient(900px 500px at 0% 100%, rgba(61, 139, 110, 0.08), transparent 60%),
+    linear-gradient(180deg, var(--ink-900) 0%, var(--ink-800) 100%);
+  background-attachment: fixed;
+}
+
+/* 等高线纹理背景（伪元素叠加） */
+#app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'%3E%3Cg fill='none' stroke='%23E8E4D8' stroke-width='0.5' opacity='0.05'%3E%3Cpath d='M0 80 Q100 40 200 80 T400 80'/%3E%3Cpath d='M0 160 Q100 120 200 160 T400 160'/%3E%3Cpath d='M0 240 Q100 200 200 240 T400 240'/%3E%3Cpath d='M0 320 Q100 280 200 320 T400 320'/%3E%3Cpath d='M80 0 Q40 100 80 200 T80 400'/%3E%3Cpath d='M160 0 Q120 100 160 200 T160 400'/%3E%3Cpath d='M240 0 Q200 100 240 200 T240 400'/%3E%3Cpath d='M320 0 Q280 100 320 200 T320 400'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 400px 400px;
+}
+
+#app > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 字体辅助类 */
+.font-display {
+  font-family: "Cormorant Garamond Variable", serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.font-mono {
+  font-family: "JetBrains Mono Variable", monospace;
+}
+
+/* 矿物质感描边按钮 */
+.btn-mineral {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--parchment);
+  background: rgba(232, 228, 216, 0.04);
+  border: 1px solid rgba(201, 162, 75, 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.btn-mineral:hover:not(:disabled) {
+  border-color: var(--chalcopyrite);
+  background: rgba(201, 162, 75, 0.08);
+  box-shadow: 0 0 16px rgba(201, 162, 75, 0.25);
+}
+.btn-mineral:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-mineral--primary {
+  background: linear-gradient(180deg, rgba(61, 139, 110, 0.18), rgba(61, 139, 110, 0.08));
+  border-color: rgba(61, 139, 110, 0.5);
+}
+.btn-mineral--primary:hover:not(:disabled) {
+  border-color: var(--malachite);
+  box-shadow: 0 0 18px rgba(61, 139, 110, 0.35);
+}
+
+/* 输入控件基础样式 */
+.field-label {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--parchment-dim);
+  margin-bottom: 0.5rem;
+}
+
+.field-input,
+.field-select,
+.field-textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--parchment);
+  background: rgba(232, 228, 216, 0.03);
+  border: 1px solid rgba(232, 228, 216, 0.12);
+  border-radius: 2px;
+  transition: all 0.2s ease;
+}
+.field-input:focus,
+.field-select:focus,
+.field-textarea:focus {
+  outline: none;
+  border-color: var(--malachite);
+  background: rgba(61, 139, 110, 0.06);
+  box-shadow: 0 0 0 3px rgba(61, 139, 110, 0.12);
+}
+.field-textarea {
+  resize: vertical;
+  min-height: 140px;
+  font-family: inherit;
+}
+
+/* 卡片 */
+.mineral-card {
+  background: linear-gradient(180deg, rgba(35, 37, 32, 0.6), rgba(14, 15, 12, 0.6));
+  border: 1px solid rgba(232, 228, 216, 0.08);
+  border-radius: 3px;
+  backdrop-filter: blur(8px);
+}
+
+/* 得分条渐变 */
+.score-bar {
+  background: linear-gradient(90deg,
+    rgba(154, 150, 138, 0.25) 0%,
+    rgba(201, 162, 75, 0.5) 60%,
+    rgba(61, 139, 110, 0.85) 100%);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--ink-900);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(232, 228, 216, 0.12);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 162, 75, 0.4);
+}
+
+/* 选择高亮 */
+::selection {
+  background: rgba(201, 162, 75, 0.3);
+  color: var(--parchment);
+}
