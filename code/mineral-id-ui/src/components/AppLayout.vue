@@ -1,35 +1,46 @@
 <script setup lang="ts">
+// ============================================================
+// AppLayout — 全局布局组件
+// 提供顶部导航栏 + 主体内容区 (slot) + 页脚（莫氏硬度阶梯展示）
+// 顶部导航包含三个入口：识别工作台 / 矿物图鉴 / 关于
+// ============================================================
 import { RouterLink, useRoute } from 'vue-router'
 import { computed } from 'vue'
-import { Compass, BookOpen, MessageCircle } from 'lucide-vue-next'
+import { Compass, BookOpen } from 'lucide-vue-next'
 import CrystalIcon from './CrystalIcon.vue'
 
 const route = useRoute()
+/** 当前路由路径，用于高亮当前激活的导航项 */
 const currentPath = computed(() => route.path)
 
+/** 导航项列表，通过 component :is 动态渲染图标 */
 const navItems = [
   { path: '/', label: '识别工作台', labelEn: 'Workbench', icon: Compass },
   { path: '/atlas', label: '矿物图鉴', labelEn: 'Atlas', icon: CrystalIcon },
-  { path: '/chat', label: '矿物学对话', labelEn: 'Chat', icon: MessageCircle },
   { path: '/about', label: '关于', labelEn: 'About', icon: BookOpen },
 ]
 </script>
 
 <template>
   <div class="min-h-screen flex flex-col">
-    <!-- 顶部导航 -->
+    <!-- ================================================ -->
+    <!-- 顶部导航栏 — sticky 吸附，毛玻璃模糊背景效果      -->
+    <!-- 包含品牌 Logo + 三个导航链接 + 激活态下划线指示器   -->
+    <!-- ================================================ -->
     <header class="sticky top-0 z-50 backdrop-blur-md bg-ink-900/80 border-b border-parchment/8">
       <div class="max-w-[1440px] mx-auto px-6 lg:px-10 py-4 flex items-center justify-between">
+        <!-- 品牌 Logo：晶体图标 + 项目名 + 副标题（点击返回首页） -->
         <RouterLink to="/" class="flex items-center gap-3 group">
           <div class="w-9 h-9 flex items-center justify-center border border-chalcopyrite/40 rounded-sm group-hover:border-chalcopyrite transition-colors">
             <CrystalIcon class="w-5 h-5 text-chalcopyrite" />
           </div>
           <div class="flex flex-col leading-tight">
             <span class="font-display text-xl text-parchment tracking-wide">Mineral-ID</span>
-            <span class="text-[10px] tracking-wider-2 text-parchment-dim uppercase">矿物识别工作台</span>
+            <span class="text-[10px] tracking-wider-2 text-parchment-dim uppercase">多模态矿物识别智能体</span>
           </div>
         </RouterLink>
 
+        <!-- 桌面端导航链接 -->
         <nav class="hidden md:flex items-center gap-1">
           <RouterLink
             v-for="item in navItems"
@@ -40,8 +51,10 @@ const navItems = [
               ? 'text-chalcopyrite'
               : 'text-parchment-dim hover:text-parchment'"
           >
+            <!-- 动态渲染对应图标组件 -->
             <component :is="item.icon" class="w-4 h-4" />
             <span>{{ item.label }}</span>
+            <!-- 当前页底部高亮指示器（黄铜色横线） -->
             <span
               v-if="currentPath === item.path"
               class="absolute left-3 right-3 -bottom-px h-px bg-chalcopyrite"
@@ -51,18 +64,22 @@ const navItems = [
       </div>
     </header>
 
-    <!-- 主体 -->
+    <!-- 主体内容区 — 由子路由页面填充 -->
     <main class="flex-1">
       <slot />
     </main>
 
-    <!-- 页脚 — 莫氏硬度阶梯 -->
+    <!-- ================================================ -->
+    <!-- 页脚 — 莫氏硬度阶梯可视化 + 项目信息              -->
+    <!-- 10 级阶梯，越高越硬，颜色从浅到深                   -->
+    <!-- ================================================ -->
     <footer class="border-t border-parchment/8 mt-20">
       <div class="max-w-[1440px] mx-auto px-6 lg:px-10 py-10">
         <div class="flex items-center gap-3 mb-4">
           <span class="text-[10px] tracking-wider-2 uppercase text-parchment-dim">Mohs Scale · 莫氏硬度阶梯</span>
           <span class="flex-1 h-px bg-parchment/8" />
         </div>
+        <!-- 10 列阶梯：paddingTop 与硬度成反比（硬矿物更高） -->
         <div class="grid grid-cols-10 gap-1 mb-6">
           <div
             v-for="(m, i) in [

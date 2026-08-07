@@ -122,7 +122,6 @@ html, body {
 }
 
 .field-input,
-.field-select,
 .field-textarea {
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -132,8 +131,26 @@ html, body {
   background: rgba(232, 228, 216, 0.03);
   border: 1px solid rgba(232, 228, 216, 0.12);
   border-radius: 2px;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
+
+/* select 独立样式，避免 backdrop-filter 父级导致下拉闪烁 */
+.field-select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--parchment);
+  background: rgba(232, 228, 216, 0.03);
+  border: 1px solid rgba(232, 228, 216, 0.12);
+  border-radius: 2px;
+  transition: none;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
 .field-input:focus,
 .field-select:focus,
 .field-textarea:focus {
@@ -141,6 +158,12 @@ html, body {
   border-color: var(--malachite);
   background: rgba(61, 139, 110, 0.06);
   box-shadow: 0 0 0 3px rgba(61, 139, 110, 0.12);
+}
+
+/* select 下拉选项面板暗色样式（覆盖浏览器默认亮色） */
+.field-select option {
+  background: var(--ink-700);
+  color: var(--parchment);
 }
 .field-textarea {
   resize: vertical;

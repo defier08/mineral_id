@@ -1,0 +1,137 @@
+﻿name,count,rruff_match,rruff_sg,rruff_status,rruff_chem,rruff_country,rruff_year,mindat_match,mindat_resolved,mindat_resolve_type,mindat_chem
+quartz,2297,True,Quartz,Approved,SiO2,unknown,0.0,True,quartz,标准种,SiO2
+topaz,961,True,Topaz,Approved,Al2SiO4F2,unknown,0.0,True,topaz,别名,"Al2(SiO4)(F,OH)2"
+chalcedony,759,False,,,,,,True,quartz,变种,SiO2
+cassiterite,739,True,Rutile,Approved,SnO2,United Kingdom,1832.0,True,cassiterite,标准种,SnO2
+hematite,737,True,Corundum,Approved,Fe2O3,unknown,0.0,True,hematite,标准种,Fe2O3
+magnetite,699,True,Spinel,Grandfathered,FeFe2O4,?,1789.0,True,magnetite,标准种,Fe2+Fe3+2O4
+agate,671,False,,,,,,True,chalcedony,变种,
+beryl,626,True,Beryl,Approved,Be3Al2Si6O18,unknown,0.0,True,beryl,标准种,Be3Al2(Si6O18)
+calcite,600,True,Calcite,Approved,Ca(CO3),unknown,0.0,True,calcite,标准种,CaCO3
+corundum,462,True,Corundum,Approved,Al2O3,India ?,0.0,True,corundum,标准种,Al2O3
+silver,454,True,Copper,Approved,Ag,unknown,0.0,True,native silver,别名,
+gold,435,True,Copper,Approved,Au,unknown,0.0,True,native gold,别名,
+diopside,415,True,Pyroxene,Approved,CaMgSi2O6,Italy,1800.0,True,diopside,标准种,CaMgSi2O6
+microcline,399,True,Feldspar,Approved,K(AlSi3O8),Norway,1830.0,True,microcline,标准种,K(AlSi3O8)
+pyrite,389,True,Pyrite,Approved,FeS2,unknown,0.0,True,pyrite,标准种,FeS2
+amethyst,381,False,,,,,,True,quartz,变种,SiO2
+fluorite,374,True,Fluorite,Approved,CaF2,unknown,1530.0,True,fluorite,标准种,CaF2
+albite,358,True,Feldspar,Approved,Na(AlSi3O8),Sweden,1815.0,True,albite,标准种,Na(AlSi3O8)
+arsenopyrite,350,True,Arsenopyrite,Approved,FeAsS,?,1847.0,True,arsenopyrite,标准种,FeAsS
+gypsum,287,True,Gypsum,Approved,Ca(SO4)·2H2O,unknown,0.0,True,gypsum,标准种,CaSO4.2H2O
+sphalerite,282,True,Diamond,Approved,ZnS,unknown,1847.0,True,sphalerite,标准种,ZnS
+orthoclase,270,True,Feldspar,Approved,K(AlSi3O8),unknown,1823.0,True,orthoclase,标准种,K(AlSi3O8)
+ilmenite,243,True,Corundum,Approved,FeTiO3,Russia,1827.0,True,ilmenite,标准种,Fe2+TiO3
+chromite,241,True,Spinel,Approved,FeCr2O4,France,1845.0,True,chromite,标准种,Fe2+Cr3+2O4
+copper,239,True,Copper,Approved,Cu,unknown,0.0,True,native copper,别名,
+zircon,238,True,Zircon,Approved,Zr(SiO4),Sri Lanka,1789.0,True,zircon,标准种,Zr(SiO4)
+hornblende,234,True,,,,,,True,calcium amphibole subgroup,变种,
+opal,229,True,Amorphous,Approved,SiO2·nH2O,unknown,0.0,True,opal,别名,SiO2.nH2O
+galena,226,True,Rocksalt,Approved,PbS,unknown,0.0,True,galena,别名,PbS
+spinel,221,True,Spinel,Approved,MgAl2O4,unknown,0.0,True,spinel,标准种,MgAl2O4
+malachite,208,True,Malachite,Approved,Cu2(CO3)(OH)2,unknown,0.0,True,malachite,标准种,Cu2(CO3)(OH)2
+aegirine,205,True,Pyroxene,Approved,NaFeSi2O6,Norway,1835.0,True,aegirine,标准种,NaFe3+Si2O6
+actinolite,198,True,Amphibole,Approved,&#9744;Ca2(Mg4.5-2.5Fe0.5-2.5)Si8O22(OH)2,Germany / Austria,1794.0,True,actinolite,标准种,[]Ca2(Mg4.5-2.5Fe0.5-2.5)Si8O22(OH)2
+tetrahedrite,196,False,,,,,,True,tetrahedrite subgroup,别名,
+spodumene,190,True,Pyroxene,Approved,LiAlSi2O6,Sweden,1800.0,True,spodumene,标准种,LiAlSi2O6
+graphite,188,True,,Approved,C,unknown,1789.0,True,graphite,标准种,C
+apatite,187,False,,,,,,True,apatite,标准种,Ca5(PO4)3$a
+barite,187,False,,,,,,True,baryte,别名,BaSO4
+amber,186,True,,,,,,False,,,
+jasper,181,False,,,,,,False,,,
+celestine,181,True,Baryte,Approved,Sr(SO4),USA,1778.0,True,celestine,标准种,SrSO4
+chalcopyrite,175,True,Chalcopyrite,Approved,CuFeS2,?,1725.0,True,chalcopyrite,标准种,CuFeS2
+amazonite,173,False,,,,,,True,microcline,变种,K(AlSi3O8)
+sulfur,167,False,,,,,,True,native sulphur,别名,
+cuprite,166,True,Not in a structural group,Approved,Cu2O,Germany,1845.0,True,cuprite,标准种,Cu2O
+andradite,164,True,Garnet,Approved,Ca3Fe2(SiO4)3,Norway,1868.0,True,andradite,标准种,Ca3Fe3+2(SiO4)3
+vivianite,162,True,Vivianite,Approved,Fe3(PO4)2·8H2O,United Kingdom,1817.0,True,vivianite,标准种,Fe2+Fe22+(PO4)2.8H2O
+rhodonite,154,True,Rhodonite,Redefined,CaMn3Mn(Si5O15),Germany,1819.0,True,rhodonite,标准种,CaMn3Mn[Si5O15]
+wollastonite,153,True,Wollastonite,Approved,CaSiO3,Romania,1818.0,True,wollastonite,标准种,Ca3(Si3O9)
+limonite,148,False,,,,,,False,,,
+epidote,145,True,Clinozoisite,Approved,Ca2(Al2Fe)[Si2O7][SiO4]O(OH),unknown,1801.0,True,epidote,标准种,(CaCa)(AlAlFe3+)O[Si2O7][SiO4](OH)
+tremolite,141,True,Amphibole,Redefined,&#9744;Ca2(Mg5.0-4.5Fe0.0-0.5)Si8O22(OH)2,Switzerland,1789.0,True,tremolite,标准种,[]Ca2Mg5(Si8O22)(OH)2
+eudialyte,140,True,Eudialyte,Approved,"Na15Ca6Fe3Zr3Si(Si25O73)(O,OH,H2O)3(Cl,OH)2",Denmark (Greenland),1819.0,True,eudialyte,标准种,"Na15Ca6Fe3Zr3Si(Si25O73)(O,OH,H2O)3(Cl,OH)2"
+natrolite,138,True,Natrolite,Approved,Na2(Si3Al2)O10·2H2O,Germany,1803.0,True,natrolite,标准种,Na2Al2Si3O10.2H2O
+nephritis,137,False,,,,,,False,,,
+bismuth,135,True,Arsenic,Approved,Bi,Germany,1530.0,True,native bismuth,别名,
+andalusite,132,True,Andalusite,Approved,Al2SiO5,Spain,1798.0,True,andalusite,标准种,Al2(SiO4)O
+augite,129,True,Pyroxene,Approved,"(Ca,Mg,Fe)2Si2O6",?,1685.0,True,augite,标准种,(CaxMgyFez)(Mgy1Fez1)Si2O6
+pyrargyrite,129,True,,Approved,Ag3SbS3,unknown,1831.0,True,pyrargyrite,标准种,Ag3SbS3
+kyanite,129,True,Not in a structural group,Approved,Al2OSiO4,Austria,1789.0,True,kyanite,标准种,Al2(SiO4)O
+marcasite,126,True,Marcasite,Approved,FeS2,unknown,0.0,True,marcasite,标准种,FeS2
+antimonite,125,False,,,,,,True,stibnite,别名,Sb2S3
+chrysoberyl,123,True,Olivine,Approved,BeAl2O4,Brazil,1789.0,True,chrysoberyl,标准种,BeAl2O4
+pectolite,123,True,Pectolite,Approved,NaCa2Si3O8(OH),Italy,1828.0,True,pectolite,标准种,NaCa2Si3O8(OH)
+muscovite,122,True,Clay,Approved,KAl2(Si3Al)O10(OH)2,unknown,1850.0,True,muscovite,标准种,KAl2(AlSi3O10)(OH)2
+oligoclase,120,True,Feldspar,,"(Na,Ca)(Si,Al)4O8",,,True,albite,变种,Na(AlSi3O8)
+cancrinit,118,False,,,,,,False,,,
+pollucite,116,True,Analcime,Approved,Cs(Si2Al)O6·nH2O,Italy,1846.0,True,pollucite,标准种,"(Cs,Na)2(Al2Si4O12).2H2O"
+bournonite,107,True,Bournonite,Approved,CuPbSbS3,United Kingdom,1805.0,True,bournonite,标准种,PbCuSbS3
+cinnabar,106,True,,Approved,HgS,unknown,0.0,True,cinnabar,标准种,HgS
+pyrrhotite,106,True,Nickeline,Approved,Fe7S8,Japan,1835.0,True,pyrrhotite,标准种,Fe1-xS
+labrador,105,False,,,,,,True,labradorite,别名,
+aragonite,104,True,Aragonite,Approved,Ca(CO3),Spain,1788.0,True,aragonite,标准种,CaCO3
+carnelian,103,False,,,,,,True,chalcedony,变种,
+fluorapatite,102,True,Apatite,Approved,Ca5(PO4)3F,Austria / Germany / Spain / Switzerland,1786.0,True,fluorapatite,别名,Ca5(PO4)3F
+almandine,102,True,Garnet,Approved,Fe3Al2(SiO4)3,Turkey,0.0,True,almandine,标准种,Fe2+3Al2(SiO4)3
+molybdenite,99,True,Molybdenite,Approved,MoS2,unknown,1796.0,True,molybdenite,标准种,MoS2
+hedenbergite,97,True,Pyroxene,Approved,CaFeSi2O6,Sweden,1819.0,True,hedenbergite,标准种,CaFe2+Si2O6
+analcim,97,False,,,,,,True,analcime,别名,Na(AlSi2O6).H2O
+azurite,97,True,Not in a structural group,Approved,Cu3(CO3)2(OH)2,France,1824.0,True,azurite,标准种,Cu3(CO3)2(OH)2
+cobaltin,96,False,,,,,,True,cobaltite,别名,CoAsS
+tourmaline,96,True,Tourmaline,,,,,True,tourmaline,标准种,$a$d3$g6($t6O18)(BO3)3$x3$z
+siderite,95,True,Calcite,Approved,Fe(CO3),unknown,1845.0,True,siderite,标准种,FeCO3
+flint,94,False,,,,,,False,,,
+rutile,94,True,Rutile,Approved,TiO2,Spain,1800.0,True,rutile,标准种,TiO2
+lapis lazuli,92,False,,,,,,False,,,
+scheelit,91,False,,,,,,False,,,
+grossular,91,True,Garnet,Approved,Ca3Al2(SiO4)3,Russia,1811.0,True,grossular,标准种,Ca3Al2(SiO4)3
+arsenic,90,True,Arsenic,Approved,As,Germany / Norway,0.0,True,native arsenic,别名,
+chrysoprase,88,False,,,,,,False,,,
+credit,88,False,,,,,,False,,,
+vesuvian,84,False,,,,,,True,vesuvianite,别名,Ca19Fe3+Al4(Al6Mg2)([]4)[][Si2O7]4[(SiO4)10]O(OH)9
+titanite,80,True,Titanite,Approved,CaTi(SiO4)O,Germany,1795.0,True,titanite,标准种,CaTiO(SiO4)
+proustite,79,True,,Approved,Ag3AsS3,unknown,1832.0,True,proustite,标准种,Ag3AsS3
+elbait,79,False,,,,,,False,,,
+goethite,79,True,Diaspore,Approved,FeO(OH),Germany,1806.0,True,goethite,标准种,Fe3+O(OH)
+dolomite,79,True,Calcite,Approved,CaMg(CO3)2,Italy,1792.0,True,dolomite,标准种,CaMg(CO3)2
+prehnite,78,True,Prehnite,Approved,Ca2Al(Si3Al)O10(OH)2,South Africa,1789.0,True,prehnite,标准种,Ca2Al2Si3O10(OH)2
+lepidolite,75,True,Mica,,"K(Li,Al)3(Si,Al)4O10(F,OH)2",,,False,,,
+bornite,73,True,,Approved,Cu5FeS4,?,1845.0,True,bornite,标准种,Cu5FeS4
+phenakite,71,True,Phenakite,Approved,Be2(SiO4),Russia,1833.0,True,phenakite,标准种,Be2SiO4
+nepheline,71,True,Tridymite,Redefined,Na3K(Al4Si4O16),Italy,1801.0,True,nepheline,标准种,Na3K(Al4Si4O16)
+pyrochlor,68,False,,,,,,True,pyrochlore group,别名,
+khalkozin,68,False,,,,,,True,chalcocite,别名,Cu2S
+jamsonite,67,False,,,,,,False,,,
+rhodochrosite,67,True,Calcite,Approved,Mn(CO3),Romania,1813.0,True,rhodochrosite,标准种,MnCO3
+smoky quartz,67,False,,,,,,False,,,
+biotite,66,False,,,,,,True,biotite,标准种,K(Fe2+/Mg)2(Al/Fe3+/Mg/Ti)([Si/Al/Fe]2Si2O10)(OH/F)2
+baikalit,66,False,,,,,,False,,,
+cryolite,66,True,Perovskite,Approved,Na2NaAlF6,Denmark (Greenland),1799.0,True,cryolite,标准种,Na2NaAlF6
+chondrodite,65,True,Humite,Approved,Mg5(SiO4)2F2,Finland,1817.0,True,chondrodite,标准种,Mg5(SiO4)2F2
+lellingite,64,False,,,,,,False,,,
+sodalite,63,True,Sodalite,Approved,Na4(Si3Al3)O12Cl,Denmark (Greenland),1811.0,True,sodalite,标准种,Na4(Si3Al3)O12Cl
+datolite,63,True,Gadolinite,Approved,CaB(SiO4)(OH),Norway,1806.0,True,datolite,标准种,CaB(SiO4)(OH)
+anhydrite,63,True,Not in a structural group,Approved,Ca(SO4),Austria,1794.0,True,anhydrite,标准种,CaSO4
+martit,62,False,,,,,,False,,,
+perovskite,61,True,Perovskite,Approved,CaTiO3,Russia,1839.0,True,perovskite,标准种,CaTiO3
+boulangerite,60,True,,Approved,Pb5Sb4S11,France,1837.0,True,boulangerite,标准种,Pb5Sb4S11
+astrophyllite,59,True,Astrophyllite,Approved,K2NaFe7Ti2(Si4O12)2O2(OH)4F,Norway,1848.0,True,astrophyllite,标准种,K2NaFe2+7Ti2[Si4O12]2O2(OH)4F
+sphene,58,False,,,,,,True,titanite,别名,CaTiO(SiO4)
+heliotrope,58,False,,,,,,True,bloodstone,别名,SiO2
+wolframite,57,False,,,,,,True,ferberite-hübnerite series,别名,
+phlogopite,57,True,Clay,Grandfathered,KMg3(AlSi3O10)(OH)2,unknown,1841.0,True,phlogopite,标准种,KMg3(AlSi3O10)(OH)2
+atakamit,56,False,,,,,,False,,,
+lamprophyllite,56,True,Seidozerite,Approved,(SrNa)Ti2Na3Ti(Si2O7)2O2(OH)2,Russia,1894.0,True,lamprophyllite,标准种,"(Na,Mn2+)3(Sr,Na)2(Ti,Fe3+)3(Si2O7)2O2(OH,O,F)2"
+staurolite,55,True,Staurolite,Approved,Fe2Al9Si4O23(OH),unknown,1792.0,True,staurolite,标准种,Fe2+2Al9Si4O23(OH)
+clinochlor,54,False,,,,,,False,,,
+danburite,54,True,Danburite,Approved,CaB2Si2O8,USA,1839.0,True,danburite,标准种,CaB2Si2O8
+leucite,54,True,Analcime,Approved,K(AlSi2O6),Italy,1791.0,True,leucite,标准种,K(AlSi2O6)
+bertrandite,54,True,Hemimorphite,Approved,Be4Si2O7(OH)2,France,1878.0,True,bertrandite,标准种,Be4(Si2O7)(OH)2
+anorthite,52,True,Feldspar,Approved,Ca(Al2Si2O8),Italy,1823.0,True,anorthite,标准种,Ca(Al2Si2O8)
+halite,51,True,Rocksalt,Approved,NaCl,unknown,1847.0,True,halite,标准种,NaCl
+turquoise,51,True,Turquoise,Approved,CuAl6(PO4)4(OH)8·4H2O,unknown,0.0,True,turquoise,标准种,CuAl6(PO4)4(OH)8.4H2O
+gearxutite,51,False,,,,,,False,,,
+cerussite,50,True,Aragonite,Approved,Pb(CO3),Italy,1845.0,True,cerussite,标准种,PbCO3
+berthierite,50,True,Berthierite,Approved,FeSb2S4,France,1827.0,True,berthierite,标准种,FeSb2S4

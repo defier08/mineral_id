@@ -85,9 +85,14 @@ def identify_nl(description: str, top_k: int = 10) -> tuple[list, dict, str]:
     print(f"  提取结果: {extracted}")
 
     # ② 规则引擎匹配
+    hr = extracted.get("hardness_range")
+    hardness_range = None
+    if hr and isinstance(hr, list) and len(hr) == 2:
+        hardness_range = tuple(hr)
+
     obs = Observation(                             # 构造观测对象
         hardness=extracted.get("hardness"),
-        hardness_range=tuple(extracted["hardness_range"]) if extracted.get("hardness_range") else None,
+        hardness_range=hardness_range,
         streak=extracted.get("streak"),
         luster=extracted.get("luster"),
         cleavage=extracted.get("cleavage"),

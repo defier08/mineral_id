@@ -129,6 +129,8 @@ class MineralOut(BaseModel):
     key_identifiers: list[str] = Field(default_factory=list)           # 关键鉴定特征
     source: Optional[str] = None                                       # 数据来源
     tags: list[str] = Field(default_factory=list)                      # 标签
+    image_count: int = 0                                               # 图片总数
+    sample_images: list[str] = Field(default_factory=list)             # 示例图 URL（最多 3 张主图）
 
 
 class MineralListResponse(BaseModel):

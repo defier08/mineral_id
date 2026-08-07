@@ -1,4 +1,9 @@
 <script setup lang="ts">
+// ============================================================
+// Atlas — 矿物图鉴页面
+// 从后端分页拉取矿物列表，支持关键字搜索 + 晶系/大类筛选
+// 点击卡片弹出右侧抽屉（Teleport 到 body），展示完整矿物性质
+// ============================================================
 import { onMounted, ref, watch } from 'vue'
 import { Search, Loader2, X, AlertTriangle, Layers } from 'lucide-vue-next'
 import AppLayout from '@/components/AppLayout.vue'
@@ -6,27 +11,37 @@ import MineralCard from '@/components/MineralCard.vue'
 import { useMinerals } from '@/composables/useMinerals'
 import type { Mineral } from '@/types/mineral'
 
-const { state, filters, loadOptions, load, getMineral } = useMinerals()
+const { state, filters, showAll, loadOptions, load, loadAll, getMineral } = useMinerals()
 
+/** 当前查看详情的矿物 */
 const selectedMineral = ref<Mineral | null>(null)
+/** 详情加载中（列表数据可能不完整，需重新请求完整详情） */
 const loadingDetail = ref(false)
+/** 详情抽屉是否打开 */
 const drawerOpen = ref(false)
 
+// 页面挂载时同时加载筛选项和矿物列表
 onMounted(async () => {
   await Promise.all([loadOptions(), load()])
 })
 
+// 筛选条件变化时自动重新加载列表（深度监听）
 watch(filters, () => load(), { deep: true })
 
+/** 清空所有筛选条件 */
 function clearFilters() {
   filters.value = { crystal_system: '', mineral_class: '', q: '' }
 }
 
+/**
+ * 打开矿物详情抽屉
+ * 先用列表中的摘要数据展示，同时异步拉取完整数据替换
+ */
 async function openDetail(m: Mineral) {
   drawerOpen.value = true
   selectedMineral.value = m
   loadingDetail.value = true
-  // 重新拉取完整详情（列表可能字段不全）
+  // 重新拉取完整详情（列表接口可能少返回某些字段）
   const full = await getMineral(m.name_en)
   if (full) selectedMineral.value = full
   loadingDetail.value = false
@@ -90,8 +105,17 @@ function closeDrawer() {
           <span>清空</span>
         </button>
 
-        <div class="ml-auto text-xs text-parchment-dim font-mono">
-          {{ state.total }} / {{ state.total }} 条
+        <div class="ml-auto flex items-center gap-3">
+          <span class="text-xs text-parchment-dim font-mono">
+            {{ showAll ? `共 ${state.total} 种矿物` : `${state.total} 种矿物（图片 &gt; 100 张）` }}
+          </span>
+          <button
+            v-if="!showAll"
+            class="text-xs text-chalcopyrite hover:text-chalcopyrite/80 transition-colors"
+            @click="loadAll"
+          >
+            查看全部矿物
+          </button>
         </div>
       </div>
 
@@ -129,7 +153,7 @@ function closeDrawer() {
       </div>
     </div>
 
-    <!-- 详情抽屉 -->
+    <!-- 详情抽屉 — 使用 Teleport 渲染到 <body> 层，避免 transform/overflow 等 CSS 隔离问题 -->
     <Teleport to="body">
       <transition name="drawer">
         <div v-if="drawerOpen" class="fixed inset-0 z-50 flex justify-end">

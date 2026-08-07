@@ -1,7 +1,4 @@
 pyproject.toml
-agent/__init__.py
-agent/fusion.py
-agent/types.py
 api/__init__.py
 api/main.py
 api/schemas.py

@@ -1,19 +1,26 @@
 <script setup lang="ts">
+// ============================================================
+// TagSelector — 通用标签多选组件
+// 通过 v-model 绑定 string[]，以标签按钮形式展示选项
+// 选中态用孔雀绿高亮，未选中态半透明，hover 时变色提示
+// ============================================================
 import { computed } from 'vue'
 
 const props = defineProps<{
-  modelValue: string[]
-  options: string[]
-  label?: string
-  placeholder?: string
+  modelValue: string[]             // 当前选中的标签列表
+  options: string[]                // 可选的标签列表
+  label?: string                   // 标签组标题（可选）
+  placeholder?: string             // 无可选项时的提示文字
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: string[]]
 }>()
 
+/** 用 Set 加速已选中查找 */
 const selected = computed(() => new Set(props.modelValue))
 
+/** 切换选中状态：已选 → 移除，未选 → 添加 */
 function toggle(opt: string) {
   const next = new Set(selected.value)
   if (next.has(opt)) {

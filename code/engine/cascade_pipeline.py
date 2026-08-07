@@ -28,7 +28,6 @@ from typing import Optional, List, Dict, Any
 
 from db.connection import get_collection
 from engine.physical_filter import PhysicalFilter, Observation
-from engine.vision_ranker import rank_minerals, VisionResult, CLIP_AVAILABLE
 
 
 @dataclass
@@ -52,6 +51,7 @@ class CascadeCandidate:
     score: float = 0.0                     # 综合得分 0.0~1.0
     rank: int = 0                          # 排名（从 1 开始）
     source: str = ""                       # 来源标记: cascade / vision_only / rule_only
+    matched_fields: List[str] = field(default_factory=list)  # 命中的物理性质维度
     pipeline: Dict[str, Any] = field(default_factory=dict)  # 各阶段在该候选上的耗时与计数
     excluded: bool = False                 # 是否被互斥约束否决
     exclusion_reason: str = ""             # 否决原因
@@ -70,10 +70,14 @@ class CascadeResult:
 class CascadePipeline:
     """级联过滤管道 — 设计文稿 v4.0 实现"""
 
-    def __init__(self):
+    def __init__(self, use_supervised: bool = True):
         self.collection = get_collection("minerals")          # MongoDB minerals 集合
         self.physical_filter = PhysicalFilter(self.collection)  # 规则引擎实例
         self.total_minerals = self.collection.count_documents({})  # 数据库矿物总数
+
+        # 监督精排器（懒加载）
+        self.use_supervised = use_supervised
+        self._supervised_ranker = None
 
     def identify(
         self,
@@ -120,11 +124,15 @@ class CascadePipeline:
                 response_time_ms=(time.time() - start_time) * 1000,
             )
 
+        rule_scores = {}
+        rule_matched = {}
         if properties:
             stage1_result = self._stage1_rule_filter(pool, properties)  # 阶段①结果
             stages.append(stage1_result)
             pool = stage1_result["filtered_pool"]   # 缩减后的候选池
             excluded.extend(stage1_result["excluded"])
+            rule_scores = stage1_result.get("rule_scores", {})
+            rule_matched = stage1_result.get("rule_matched", {})
 
         if spectrum and pool:
             stage2_result = self._stage2_spectrum_verify(pool, spectrum)  # 阶段②结果
@@ -143,7 +151,12 @@ class CascadePipeline:
             pool = stage4_result["filtered_pool"]
             excluded.extend(stage4_result["excluded"])
 
-        candidates = self._build_candidates(pool, stages, top_k)  # 构建最终候选列表
+        candidates = self._build_candidates(      # 构建最终候选列表
+            pool, stages, top_k,
+            rule_scores=rule_scores,
+            rule_matched=rule_matched,
+            has_image=bool(image_base64),
+        )
 
         next_action = self._suggest_next_action(properties, image_base64, len(candidates))  # 下一步建议
 
@@ -182,6 +195,10 @@ class CascadePipeline:
             crystal_system=properties.get("crystal_system"),
             crystal_habit=properties.get("crystal_habit"),
             color=properties.get("color"),
+            transparency=properties.get("transparency"),
+            reaction_to_hcl=properties.get("reaction_to_hcl"),
+            magnetism=properties.get("magnetism"),
+            fluorescence=properties.get("fluorescence"),
         )
 
         results = self.physical_filter.match(obs, top_k=len(pool))  # 规则引擎打分结果
@@ -193,8 +210,8 @@ class CascadePipeline:
         for m in pool:
             if m["name_en"] not in matched_names:
                 excluded.append({
-                    "name_zh": m["name_zh"],
-                    "name_en": m["name_en"],
+                    "name_zh": m.get("name_zh", m.get("name_en", "")),
+                    "name_en": m.get("name_en", ""),
                     "reason": f"规则引擎过滤: 物理性质不匹配",
                 })
 
@@ -207,6 +224,8 @@ class CascadePipeline:
             "excluded_count": len(excluded),
             "filtered_pool": filtered_pool,
             "excluded": excluded,
+            "rule_scores": {r.name_en: r.score for r in results},
+            "rule_matched": {r.name_en: r.matched_fields for r in results},
             "details": {
                 "used_properties": [k for k, v in properties.items() if v is not None],
             },
@@ -245,41 +264,78 @@ class CascadePipeline:
     def _stage3_vision_rank(
         self, image_base64: str, pool: List[Dict]
     ) -> Dict[str, Any]:
-        """阶段③：视觉做排序（在缩小的候选池内精排）
+        """阶段③：视觉做排序（CLIP 零样本召回 + Xception 监督精排）
 
         设计文稿:
-            视觉排序 ──── 在剩余候选池内精排
-            SigLIP 2 + DINOv2 + Xception
-            全库搜索 → Top-15 取交集候选池
+            CLIP (0.30) + Xception (0.35) 加权融合
+            CLIP 负责全库召回，Xception 负责 Top-40 精排
+            Xception 不可用时降级为纯 CLIP
         """
-        start = time.time()      # 阶段起始时间戳
-        error_msg = None         # 错误信息（CLIP 不可用或推理失败时填充）
+        from engine.vision_ranker import rank_minerals, CLIP_AVAILABLE
 
+        start = time.time()
+        error_msg = None
+        vision_scores: Dict[str, float] = {}  # 最终融合分数
+        clip_scores: Dict[str, float] = {}    # CLIP 子分数（用于诊断）
+        sup_scores: Dict[str, float] = {}     # 监督子分数（用于诊断）
+
+        # ── ③a: CLIP 零样本召回 ──
         if not CLIP_AVAILABLE:
-            # CLIP 未安装 → 所有候选分数置中（0.5），不排序
-            ranked_pool = pool                       # 视觉排序后的候选池（降级时保持原顺序）
-            vision_scores = {}                       # {矿物英文名: 视觉相似度 0.0~1.0}
             for m in pool:
                 vision_scores[m["name_en"]] = 0.5
+                clip_scores[m["name_en"]] = 0.5
             error_msg = "CLIP 模块未安装"
         else:
             try:
-                vision_results = rank_minerals(image_base64, pool)  # CLIP 推理结果列表
-                vision_scores = {r.name_en: r.score for r in vision_results}
-                # 按 CLIP 得分顺序重排候选池
-                ranked_pool = []
-                for r in vision_results:
-                    for m in pool:
-                        if m["name_en"] == r.name_en:
-                            ranked_pool.append(m)
-                            break
-            except Exception as e:  # noqa: BLE001
-                # 视觉通道失败 → 降级：保留原候选池，分数置中
-                ranked_pool = pool
-                vision_scores = {m["name_en"]: 0.5 for m in pool}
-                error_msg = f"视觉排序失败，已降级: {e}"
+                vision_results = rank_minerals(image_base64, pool)
+                clip_scores = {r.name_en: r.score for r in vision_results}
+            except Exception as e:
+                clip_scores = {m["name_en"]: 0.5 for m in pool}
+                error_msg = f"CLIP 推理失败: {e}"
 
-        elapsed_ms = (time.time() - start) * 1000   # 阶段耗时（毫秒）
+        # ── ③b: Xception 监督精排 ──
+        if self.use_supervised:
+            try:
+                if self._supervised_ranker is None:
+                    from engine.supervised_ranker import SupervisedRanker
+                    self._supervised_ranker = SupervisedRanker()
+
+                # 解码 base64 → PIL Image → 监督精排
+                from io import BytesIO
+                import base64 as b64
+                from PIL import Image
+                pil_img = Image.open(BytesIO(b64.b64decode(image_base64)))
+
+                candidates = [m["name_en"] for m in pool]
+                sup_scores = self._supervised_ranker.rank(pil_img, candidates, is_path=False)
+            except Exception as e:
+                # 模型未训练或加载失败 → 降级
+                sup_scores = {}
+                if not error_msg:
+                    error_msg = f"Xception 未就绪: {e}"
+
+        # ── 加权融合 ──
+        # 权重: CLIP=0.30, Xception=0.35 (说明书 v4.0)
+        # 归一化: 0.30+0.35 = 0.65 总量
+        W_CLIP = 0.30 / 0.65    # ≈ 0.4615
+        W_SUP = 0.35 / 0.65     # ≈ 0.5385
+
+        for m in pool:
+            name = m["name_en"]
+            c_score = clip_scores.get(name, 0.5)
+            s_score = sup_scores.get(name, 0.0) if sup_scores else 0.0
+
+            if sup_scores and s_score > 0:
+                # 两通道都可用 → 加权融合
+                vision_scores[name] = W_CLIP * c_score + W_SUP * s_score
+            else:
+                # 只有 CLIP（Xception 未覆盖此类）
+                vision_scores[name] = c_score
+
+        # 按融合分数排序
+        ranked_pool = sorted(pool, key=lambda m: vision_scores.get(m["name_en"], 0), reverse=True)
+
+        elapsed_ms = (time.time() - start) * 1000
 
         return {
             "stage": "vision_rank",
@@ -290,7 +346,9 @@ class CascadePipeline:
             "excluded": [],
             "details": {
                 "vision_scores": vision_scores,
-                "model": "CLIP ViT-B/32" if CLIP_AVAILABLE else "not_available",
+                "clip_scores": clip_scores,
+                "supervised_scores": sup_scores if sup_scores else {"status": "unavailable"},
+                "model": "CLIP + Xception" if sup_scores else "CLIP ViT-B/32",
                 "error": error_msg,
             },
             "elapsed_ms": elapsed_ms,
@@ -324,8 +382,8 @@ class CascadePipeline:
                     # 容差 ±1（考虑测量误差），超出即否决
                     if not (db_min - 1 <= hardness <= db_max + 1):
                         excluded.append({
-                            "name_zh": m["name_zh"],
-                            "name_en": m["name_en"],
+                            "name_zh": m.get("name_zh", m.get("name_en", "")),
+                            "name_en": m.get("name_en", ""),
                             "reason": f"互斥约束否决: 硬度不匹配 ({db_min}-{db_max} vs 实测{hardness})",
                         })
                         continue
@@ -349,10 +407,19 @@ class CascadePipeline:
         }
 
     def _build_candidates(
-        self, pool: List[Dict], stages: List[Dict], top_k: int
+        self, pool: List[Dict], stages: List[Dict], top_k: int,
+        rule_scores: Optional[Dict[str, float]] = None,
+        rule_matched: Optional[Dict[str, list]] = None,
+        has_image: bool = False,
     ) -> List[CascadeCandidate]:
-        """构建最终候选列表"""
+        """构建最终候选列表
+
+        排序核心：无图时以规则引擎分数为准；有图时按设计 0.6 规则 + 0.4 视觉融合。
+        （之前错误地只用视觉分数，而无图时视觉分数恒为 0.5 默认值，导致排序失效。）
+        """
         candidates = []   # 最终候选列表
+        rule_scores = rule_scores or {}
+        rule_matched = rule_matched or {}
 
         # 从阶段③提取视觉分数映射表
         vision_scores = {}
@@ -361,8 +428,22 @@ class CascadePipeline:
                 vision_scores = stage["details"].get("vision_scores", {})
                 break
 
-        for rank, m in enumerate(pool[:top_k], 1):
-            vision_score = vision_scores.get(m["name_en"], 0.5)  # 视觉分数（无视觉通道时默认 0.5）
+        def _combo_score(m: Dict) -> float:
+            name_en = m.get("name_en", "")
+            vision_score = vision_scores.get(name_en, 0.5)  # 视觉分数（无视觉通道时默认 0.5）
+            rule_score = rule_scores.get(name_en, 0.0)
+            if has_image:
+                return 0.6 * rule_score + 0.4 * vision_score
+            # 无图：以规则分为准；规则分为 0（如仅光谱无性质）才回退视觉默认
+            return rule_score if rule_score > 0 else vision_score
+
+        # 先按综合分数降序排序，再截断到 top_k
+        # （之前按数据库原序 pool[:top_k] 截断，导致高分的 quartz 被排在 5 名外丢弃）
+        ordered = sorted(pool, key=_combo_score, reverse=True)[:top_k]
+
+        for rank, m in enumerate(ordered, 1):
+            name_en = m.get("name_en", "")
+            score = _combo_score(m)
 
             # 汇总该候选在各阶段的耗时与计数
             pipeline_info = {}
@@ -374,13 +455,14 @@ class CascadePipeline:
                 }
 
             candidates.append(CascadeCandidate(
-                name_zh=m["name_zh"],
-                name_en=m["name_en"],
+                name_zh=m.get("name_zh", m.get("name_en", "")),
+                name_en=name_en,
                 formula=m.get("formula", ""),
                 mineral_class=m.get("mineral_class", ""),
-                score=vision_score,
+                score=round(score, 4),
                 rank=rank,
                 source="cascade",
+                matched_fields=rule_matched.get(name_en, []),
                 pipeline=pipeline_info,
                 excluded=False,
                 exclusion_reason="",

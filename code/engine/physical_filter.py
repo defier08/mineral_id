@@ -9,6 +9,19 @@ from dataclasses import dataclass, field
 from db.connection import get_collection
 
 
+# ---- 矿物数据缓存 ----
+
+_mineral_cache: list[dict] | None = None
+_cache_version: int = 0
+
+
+def invalidate_mineral_cache():
+    """清空矿物缓存 — 种子数据重新导入后调用"""
+    global _mineral_cache, _cache_version
+    _mineral_cache = None
+    _cache_version += 1
+
+
 # ---- 输入/输出数据结构 ----
 
 @dataclass
@@ -106,8 +119,10 @@ def _score_exact_match(obs_val: str | None, db_val: str, field_name: str, weight
     """枚举值精确匹配（不区分大小写）"""
     if obs_val is None:
         return 0.0, ""
-    obs_lower = obs_val.strip().lower()          # 用户输入小写化
-    db_lower = db_val.strip().lower()            # 数据库值小写化
+    if not isinstance(db_val, str):
+        return 0.0, f"{field_name}: DB 值非字符串，跳过"
+    obs_lower = obs_val.strip().lower()
+    db_lower = db_val.strip().lower()
     if obs_lower == db_lower:
         return weight, f"{field_name} 精确匹配: '{obs_val}' = '{db_val}'"
     # 部分包含（如 "vitreous" 匹配 "vitreous to pearly"）
@@ -151,23 +166,22 @@ def _score_set_overlap(obs_vals: list[str] | None, db_vals: list[str], field_nam
 
 
 def _score_key_identifiers(obs: Observation, mineral: dict, weight: float) -> tuple[float, str]:
-    """关键鉴定特征 token 匹配 — 基于 description_zh + key_identifiers"""
-    if not obs.streak and not obs.luster and not obs.cleavage:
-        return 0.0, ""
-
-    key_ids = mineral.get("key_identifiers", [])   # DB 关键鉴定特征列表
+    """关键鉴定特征 token 匹配 — 基于 key_identifiers"""
+    key_ids = mineral.get("key_identifiers", [])
     if not key_ids:
         return 0.0, ""
 
-    # 简单策略：对每个观测到的性质，检查是否在 key_identifiers 中出现
-    matched_tokens = []                            # 命中的关键特征
-    if obs.hardness is not None:
-        h = int(obs.hardness)                      # 整数硬度值
-        for ki in key_ids:
-            if f"硬度{h}" in ki or f"硬度 {h}" in ki:
-                matched_tokens.append(ki)
+    if obs.hardness is None:
+        return 0.0, ""
 
-    score = min(1.0, len(matched_tokens) * 0.3)  # 最多算 3 个 token
+    # 匹配硬度相关关键特征
+    matched_tokens = []
+    h = int(obs.hardness)
+    for ki in key_ids:
+        if f"硬度{h}" in ki or f"硬度 {h}" in ki:
+            matched_tokens.append(ki)
+
+    score = min(1.0, len(matched_tokens) * 0.3)
     detail = f"关键特征命中: {matched_tokens}" if matched_tokens else "关键特征无命中"
     return score * weight, detail
 
@@ -200,7 +214,11 @@ class PhysicalFilter:
         # 边界处理：top_k 范围
         top_k = max(1, min(100, top_k))
 
-        minerals = list(self.collection.find())   # 全量加载矿物数据
+        # 模块级缓存 — 矿物数据静态，避免每次调用全量加载
+        global _mineral_cache
+        if _mineral_cache is None:
+            _mineral_cache = list(self.collection.find())
+        minerals = _mineral_cache
         if not minerals:
             return []
 

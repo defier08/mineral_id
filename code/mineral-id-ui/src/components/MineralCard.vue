@@ -1,4 +1,9 @@
 <script setup lang="ts">
+// ============================================================
+// MineralCard — 矿物图鉴中的单个矿物信息卡片
+// 展示：示例图 / 大类色条 / 中英文名 / 化学式 / 硬度/晶系/光泽 / 颜色色块 / 图片数量
+// 点击触发 emit('click')，在 Atlas 页面中弹出详情对话框
+// ============================================================
 import { computed } from 'vue'
 import type { Mineral } from '@/types/mineral'
 
@@ -10,7 +15,7 @@ const emit = defineEmits<{
   click: [mineral: Mineral]
 }>()
 
-// 矿物大类对应的色块条颜色
+/** 矿物大类对应的顶部色条颜色 */
 const classColors: Record<string, string> = {
   silicate: '#3D8B6E',
   carbonate: '#7A5A8E',
@@ -23,8 +28,10 @@ const classColors: Record<string, string> = {
   borate: '#9A5A4B',
 }
 
+/** 根据矿物大类获取强调色（用于色条和标签边框） */
 const accentColor = computed(() => classColors[props.mineral.mineral_class] || '#9A968A')
 
+/** 硬度显示文本：无值 → "—"，等值 → 单数字，范围 → "lo – hi" */
 const hardnessRange = computed(() => {
   const lo = props.mineral.hardness_min
   const hi = props.mineral.hardness_max
@@ -32,6 +39,9 @@ const hardnessRange = computed(() => {
   if (lo === hi) return `${lo}`
   return `${lo} – ${hi}`
 })
+
+/** 示例图列表（最多 3 张），对缺失字段做容错 */
+const samples = computed(() => (props.mineral.sample_images || []).slice(0, 3))
 </script>
 
 <template>
@@ -41,6 +51,23 @@ const hardnessRange = computed(() => {
   >
     <!-- 顶部色块条 -->
     <div class="h-1.5" :style="{ background: accentColor }" />
+
+    <!-- 示例图 -->
+    <div v-if="samples.length > 0" class="flex gap-1 px-4 pt-3">
+      <div
+        v-for="(url, i) in samples"
+        :key="i"
+        class="relative overflow-hidden rounded-sm bg-ink-900/40 border border-parchment/8 flex-1"
+        :class="samples.length === 1 ? 'h-36' : samples.length === 2 ? 'h-32' : 'h-28'"
+      >
+        <img
+          :src="url"
+          :alt="`${mineral.name_zh} 示例 ${i + 1}`"
+          class="w-full h-full object-cover transition-transform group-hover:scale-105"
+          loading="lazy"
+        />
+      </div>
+    </div>
 
     <div class="p-5">
       <div class="flex items-baseline justify-between gap-2 mb-1">
@@ -78,16 +105,21 @@ const hardnessRange = computed(() => {
         </div>
       </dl>
 
-      <!-- 颜色色块 -->
-      <div v-if="mineral.color_typical.length > 0" class="mt-4 flex items-center gap-1.5">
-        <span class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mr-1">色</span>
-        <span
-          v-for="c in mineral.color_typical.slice(0, 5)"
-          :key="c"
-          class="inline-block w-2.5 h-2.5 rounded-full border border-parchment/20"
-          :style="{ background: 'currentColor', color: 'var(--parchment-dim)' }"
-          :title="c"
-        />
+      <!-- 颜色色块 + 图片数量 -->
+      <div class="mt-4 flex items-center gap-1.5">
+        <div v-if="mineral.color_typical.length > 0" class="flex items-center gap-1.5">
+          <span class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mr-1">色</span>
+          <span
+            v-for="c in mineral.color_typical.slice(0, 5)"
+            :key="c"
+            class="inline-block w-2.5 h-2.5 rounded-full border border-parchment/20"
+            :style="{ background: 'currentColor', color: 'var(--parchment-dim)' }"
+            :title="c"
+          />
+        </div>
+        <span v-if="mineral.image_count > 0" class="ml-auto text-[9px] font-mono text-parchment-faint">
+          {{ mineral.image_count }} 张图
+        </span>
       </div>
     </div>
   </article>

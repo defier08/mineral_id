@@ -1,4 +1,10 @@
 <script setup lang="ts">
+// ============================================================
+// CrystalMotif — 3D 视差晶体装饰动画
+// 双图层构造：外层八面体线框 + 内层小六边形（反向旋转）
+// 鼠标移动时产生 3D 透视视差效果（rotateX/rotateY）
+// 用于 About 页面作为品牌视觉元素
+// ============================================================
 import { ref, onMounted, onUnmounted } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -9,15 +15,16 @@ const props = withDefaults(defineProps<{
   className: '',
 })
 
-// 鼠标视差
+// 鼠标视差偏移量（基于屏幕中心计算，范围约 ±8°）
 const tiltX = ref(0)
 const tiltY = ref(0)
 
+/** 鼠标移动时计算相对于屏幕中心的偏移，用于 3D 旋转视差 */
 function onMouseMove(e: MouseEvent) {
   const cx = window.innerWidth / 2
   const cy = window.innerHeight / 2
-  tiltX.value = (e.clientX - cx) / cx * 8
-  tiltY.value = (e.clientY - cy) / cy * 8
+  tiltX.value = (e.clientX - cx) / cx * 8   // 水平偏移 → Y 轴旋转
+  tiltY.value = (e.clientY - cy) / cy * 8   // 垂直偏移 → X 轴旋转
 }
 
 onMounted(() => window.addEventListener('mousemove', onMouseMove))

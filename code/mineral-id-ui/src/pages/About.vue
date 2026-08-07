@@ -1,4 +1,9 @@
 <script setup lang="ts">
+// ============================================================
+// About — 项目介绍页面
+// 展示系统概述 / 三大核心模块 / 技术架构 / 两条识别通道 / 数据来源 / 运行指南
+// 使用 CrystalMotif 3D 晶体作为视觉装饰元素
+// ============================================================
 import { Database, Cpu, Workflow, BookOpen } from 'lucide-vue-next'
 import AppLayout from '@/components/AppLayout.vue'
 import CrystalMotif from '@/components/CrystalMotif.vue'

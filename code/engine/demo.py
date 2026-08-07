@@ -20,7 +20,11 @@ def interactive():
     print()
 
     h = input("  硬度 (0-10, 如 7.0): ").strip()
-    hardness = float(h) if h else None
+    try:
+        hardness = float(h) if h else None
+    except ValueError:
+        print("  输入无效，已忽略")
+        hardness = None
 
     streak = input("  条痕颜色 (white/gray/black/greenish/...): ").strip() or None
 
@@ -35,7 +39,11 @@ def interactive():
     crystal_habit = [h.strip() for h in habit_raw.split(",") if h.strip()] if habit_raw else None
 
     sg = input("  比重 (如 2.65): ").strip()
-    specific_gravity = float(sg) if sg else None
+    try:
+        specific_gravity = float(sg) if sg else None
+    except ValueError:
+        print("  输入无效，已忽略")
+        specific_gravity = None
 
     print()
     print("-" * 56)
@@ -124,7 +132,11 @@ def run_nl(args):
             return
 
     print()
-    results, extracted, interpretation = identify_nl(description, top_k=args.top_k)
+    try:
+        results, extracted, interpretation = identify_nl(description, top_k=args.top_k)
+    except Exception as e:
+        print(f"  NL 识别失败: {e}")
+        return
 
     print()
     print("=" * 56)

@@ -78,6 +78,8 @@ export interface Mineral {
   key_identifiers: string[]
   source?: string | null
   tags: string[]
+  image_count: number              // 图片总数
+  sample_images: string[]          // 示例图 URL（最多 3 张主图）
 }
 
 export interface MineralListResponse {

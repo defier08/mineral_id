@@ -1,0 +1,54 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+*.so
+
+# ── 虚拟环境 ──
+.venv/
+venv/
+env/
+
+# ── IDE / 编辑器 ──
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Jupyter 检查点 ──
+.ipynb_checkpoints/
+Untitled.ipynb
+
+# ── 本地数据库（MongoDB 数据文件，二进制）──
+code/data/mongodb/
+
+# ── 运行产物 / 日志 ──
+uvicorn.err
+uvicorn.log
+*.log
+mineral_dataset/
+
+# ── 数据文件（原始数据集、中间产物、Word/Excel 等）──
+data/
+*.docx
+*.xlsx
+*.png
+!code/mineral-id-ui/**/*.png
+
+# ── 临时脚本 ──
+_peek.py
+_insert_cell.py
+_insert_hier.py
+_update_hier.py
+
+# ── 系统 / Office 锁文件 ──
+~$*
+Thumbs.db
+.DS_Store
+.trae/
+# ── 去重审核照片（二进制，体积大）──
+code/data_integration/dedup/photos/
+code/data_integration/dedup/photos_reviewed/

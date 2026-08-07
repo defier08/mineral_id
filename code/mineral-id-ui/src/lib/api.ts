@@ -55,6 +55,7 @@ export const api = {
     q?: string                           // 名称关键词
     limit?: number                       // 每页数量
     offset?: number                      // 分页偏移
+    min_image_count?: number             // 最低图片数量（>=此值才返回）
   } = {}) => {
     const search = new URLSearchParams()  // URL 查询参数
     Object.entries(params).forEach(([k, v]) => {

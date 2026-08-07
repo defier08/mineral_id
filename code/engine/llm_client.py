@@ -20,7 +20,7 @@ def _build_body(
     messages: list[dict],
     model: str = DEFAULT_MODEL,
     stream: bool = False,
-    temperature: float = 0.1,
+    temperature: float = 0.0,
 ) -> bytes:
     return json.dumps({
         "model": model,                # 模型名
@@ -35,6 +35,7 @@ def chat(
     system: str = "",
     model: str = DEFAULT_MODEL,
     timeout: int = 120,
+    temperature: float = 0.0,
 ) -> str:
     """发送 prompt，返回模型文本回复"""
     messages = []                      # 构造消息列表
@@ -42,7 +43,7 @@ def chat(
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
 
-    body = _build_body(messages, model=model, stream=False)
+    body = _build_body(messages, model=model, stream=False, temperature=temperature)
 
     req = urllib.request.Request(
         OLLAMA_URL,
@@ -101,17 +102,23 @@ def chat_json(
     system: str = "",
     model: str = DEFAULT_MODEL,
     timeout: int = 120,
-    max_retries: int = 1,
+    max_retries: int = 2,
+    temperature: float = 0.0,
 ) -> dict:
-    """发送 prompt，要求返回 JSON。解析失败自动重试一次"""
+    """发送 prompt，要求返回 JSON。解析失败自动重试。
+
+    temperature 默认 0.0：结构化提取需要确定性输出；使用 0.1 等低非零温度时，
+    qwen2.5:3b 在部分运行环境下对“只输出 JSON”指令遵从度会明显下降（返回全 null）。
+    """
     json_system = (                           # 强制 JSON 输出的系统提示
         system
         + "\n\n你必须只输出一个合法的 JSON 对象，不要输出任何其他文字、解释或 markdown 代码块。"
     )
 
     last_error = None                         # 最近一次 JSON 解析错误
+    original_prompt = prompt                  # 保存原始请求，避免重试时覆盖
     for attempt in range(max_retries + 1):    # 重试循环
-        raw = chat(prompt, system=json_system, model=model, timeout=timeout)
+        raw = chat(prompt, system=json_system, model=model, timeout=timeout, temperature=temperature)
         text = raw.strip()
 
         # 去除可能的 markdown 代码块包裹
@@ -120,7 +127,7 @@ def chat_json(
             text = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
 
         try:
-            return json.loads(text)
+            parsed = json.loads(text)
         except json.JSONDecodeError as e:
             last_error = e
             if attempt < max_retries:
@@ -128,7 +135,21 @@ def chat_json(
                 prompt = (
                     f"你上次输出不是合法 JSON（错误: {e}）。"
                     f"请重新输出，只输出纯 JSON 对象，不要 markdown 包裹。"
-                    f"\n原始请求: {prompt}"
+                    f"\n原始请求: {original_prompt}"
                 )
+            continue
 
-    raise ValueError(f"LLM 未能输出合法 JSON（重试 {max_retries} 次后）: {last_error}")
+        # 模型可能返回“合法但全 null”的 JSON（指令未遵从），视为失败并重试
+        if isinstance(parsed, dict) and parsed and all(v is None for v in parsed.values()):
+            last_error = "模型返回了合法 JSON 但所有字段均为 null"
+            if attempt < max_retries:
+                prompt = (
+                    f"你上次返回的 JSON 所有字段都是 null，这不符合要求。"
+                    f"请认真从描述中提取真实数值后重新输出纯 JSON 对象。"
+                    f"\n原始请求: {original_prompt}"
+                )
+            continue
+
+        return parsed
+
+    raise ValueError(f"LLM 未能输出有效 JSON（重试 {max_retries} 次后）: {last_error}")

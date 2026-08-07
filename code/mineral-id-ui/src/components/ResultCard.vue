@@ -1,18 +1,24 @@
 <script setup lang="ts">
+// ============================================================
+// ResultCard — 识别结果卡片（物理/自然语言识别共用）
+// 展示一条匹配结果，包含：
+//   排名序号 / 矿物中英文名 / 得分条 / 命中字段徽章 / 匹配细节折叠面板
+// 当 Top1 与 Top2 分差 > 0.2 时显示"高置信"标签
+// ============================================================
 import { computed } from 'vue'
 import type { MatchResult } from '@/types/mineral'
 
 const props = defineProps<{
   result: MatchResult
-  rank: number
-  isTop: boolean
-  gapToNext?: number | null
+  rank: number              // 排名序号（1-based）
+  isTop: boolean            // 是否为第一名
+  gapToNext?: number | null // 与下一名的分差（仅 Top1 有效）
 }>()
 
-// 得分条宽度
+/** 得分条宽度百分比 — 得分越高，进度条越长，最低保底 2% */
 const barWidth = computed(() => `${Math.max(2, props.result.score * 100)}%`)
 
-// 置信度高提示：Top1 与 Top2 分差 > 0.2
+/** 高低置信判断：Top1 且与 Top2 分差 > 0.2 即为高置信 */
 const highConfidence = computed(() =>
   props.isTop && props.gapToNext !== null && props.gapToNext !== undefined && props.gapToNext > 0.2
 )

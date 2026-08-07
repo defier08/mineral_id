@@ -83,7 +83,7 @@ function getReferenceText(v: number): string {
         v-for="m in mohsMarks"
         :key="m.v"
         class="flex flex-col items-center cursor-pointer group"
-        @click="emit('update:modelValue', m.v)"
+        @click="emit('update:modelValue', props.modelValue === m.v ? null : m.v)"
       >
         <span
           class="font-mono text-[10px] transition-colors"
@@ -97,11 +97,14 @@ function getReferenceText(v: number): string {
     </div>
 
     <button
-      v-if="props.modelValue !== null"
       @click="clear"
-      class="mt-2 text-[10px] text-parchment-faint hover:text-parchment-dim tracking-wider-2 uppercase"
+      :disabled="props.modelValue === null"
+      class="mt-3 text-xs tracking-wide transition-colors border rounded px-2 py-0.5"
+      :class="props.modelValue === null
+        ? 'text-parchment-faint/30 border-transparent cursor-not-allowed'
+        : 'text-parchment-dim hover:text-parchment border-parchment-faint/20 hover:border-parchment-faint/40 cursor-pointer'"
     >
-      清除硬度
+      ✕ 清除硬度
     </button>
   </div>
 </template>

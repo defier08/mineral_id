@@ -60,22 +60,37 @@ def search_minerals(query: str, top_k: int = 5) -> list[dict]:
     if not query or len(query.strip()) < 2:
         return []
 
+    coll = get_collection("minerals")   # MongoDB minerals 集合
+
+    # 获取数据库中所有矿物名称（用于精确匹配）
+    all_docs = list(coll.find({}, {"_id": 0}))
+    if not all_docs:
+        return []
+
+    # 检查用户查询中提到了哪些矿物名称
+    mentioned_minerals = []
+    query_lower = query.lower()
+    for doc in all_docs:
+        name_zh = doc.get("name_zh", "").lower()
+        name_en = doc.get("name_en", "").lower()
+        # 如果查询中包含矿物名称，记录下来
+        if name_zh and name_zh in query_lower:
+            mentioned_minerals.append(doc)
+        elif name_en and name_en.lower() in query_lower:
+            mentioned_minerals.append(doc)
+
+    # 如果用户明确提到了矿物名称，只返回这些矿物
+    if mentioned_minerals:
+        return mentioned_minerals
+
     # 边界处理：top_k 范围
     top_k = max(1, min(50, top_k))
-
-    coll = get_collection("minerals")   # MongoDB minerals 集合
 
     # 提取关键词（中文词、英文词、数字）
     keywords = _extract_keywords(query)
     if not keywords:
         # 没有提取到关键词，返回前 top_k 个作为默认
-        cursor = coll.find({}, {"_id": 0}).limit(top_k)
-        return list(cursor)
-
-    # 先全部拉取，再用打分排序（因为库比较小）
-    all_docs = list(coll.find({}, {"_id": 0}))
-    if not all_docs:
-        return []
+        return all_docs[:top_k]
 
     # 打分排序
     scored = []                          # (得分, 文档) 元组列表
