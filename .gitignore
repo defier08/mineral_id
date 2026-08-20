@@ -17,26 +17,54 @@ env/
 .idea/
 *.swp
 *.swo
+.trae/
 
 # ── Jupyter 检查点 ──
 .ipynb_checkpoints/
 Untitled.ipynb
 
-# ── 本地数据库（MongoDB 数据文件，二进制）──
-code/data/mongodb/
-
 # ── 运行产物 / 日志 ──
 uvicorn.err
 uvicorn.log
 *.log
+.jupyter_err.txt
+.jupyter_out.txt
+
+# ── 模型权重 / 二进制大文件 ──
+*.pth
+*.ckpt
+*.onnx
+*.pt
+code/engine/saved/
+
+# ── 图片（原始数据集、审核照片等二进制，不入库）──
+*.jpg
+*.jpeg
+*.JPG
+*.png
+*.gif
+*.webp
+*.bmp
+*.svg
+!code/mineral-id-ui/**/*.png
+!code/mineral-id-ui/**/*.svg
+!code/mineral-id-ui/**/*.jpg
+!code/mineral-id-ui/**/*.jpeg
+
+# ── 数据集与中间产物 ──
+data/
 mineral_dataset/
 
-# ── 数据文件（原始数据集、中间产物、Word/Excel 等）──
-data/
+# ── MongoDB 本地数据文件 ──
+code/data/mongodb/
+
+# ── 去重审核照片（二进制，体积大）──
+code/data_integration/dedup/photos/
+code/data_integration/dedup/photos_reviewed/
+
+# ── 数据文件（Word/Excel 等）──
 *.docx
 *.xlsx
-*.png
-!code/mineral-id-ui/**/*.png
 
 # ── 临时脚本 ──
 _peek.py
@@ -48,7 +76,3 @@ _update_hier.py
 ~$*
 Thumbs.db
 .DS_Store
-.trae/
-# ── 去重审核照片（二进制，体积大）──
-code/data_integration/dedup/photos/
-code/data_integration/dedup/photos_reviewed/
