@@ -29,9 +29,9 @@ except Exception:
 DEFAULT_SOURCE = (
     r"D:\智能体\data\data_collection_classify\mineral\processed\images\species"
 )
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))       # .../8classes/scripts/utils
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(_THIS_DIR))    # .../8classes
-DEFAULT_OUT = os.path.join(_PROJECT_ROOT, "data")  # 基于脚本位置推导，不依赖绝对路径
+_THIS_DIR = os.path.dirname(os.path.abspath(__file__))       # .../mineral/scripts/utils
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(_THIS_DIR))    # .../mineral
+DEFAULT_OUT = os.path.join(_PROJECT_ROOT, "8classes", "data")  # 数据集落在 8classes/data
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 
 
