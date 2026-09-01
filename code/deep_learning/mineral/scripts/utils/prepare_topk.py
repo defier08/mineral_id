@@ -68,7 +68,8 @@ def plot_distribution(picked, per_class, out_dir):
     ax.set_title("Top-%d 类图片数量分布" % len(picked))
     ax.legend()
     for i, (a, t) in enumerate(zip(avail, taken)):
-        ax.text(i, a, str(t), ha="center", va="bottom", fontsize=9, color="#C44E52")
+        ax.text(i, a, str(a), ha="center", va="bottom", fontsize=9, color="#4C72B0")
+        ax.text(i, t, str(t), ha="center", va="bottom", fontsize=9, color="#C44E52")
     plt.xticks(rotation=45, ha="right")
     plt.tight_layout()
     save = os.path.join(out_dir, "class_distribution.png")
