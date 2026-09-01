@@ -1,0 +1,2 @@
+# 统一仓库内文本文件换行符为 LF，跨平台一致（Windows/Mac/Linux 均工作区 LF）
+* text=auto eol=lf

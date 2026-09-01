@@ -13,12 +13,12 @@ echo.
 set /p choice="请选择 [1-4]: "
 
 if "%choice%"=="1" (
-    python code/engine/train_supervised.py
+    python engine/train_supervised.py
 ) else if "%choice%"=="2" (
-    python code/engine/train_supervised.py --quick
+    python engine/train_supervised.py --quick
 ) else if "%choice%"=="3" (
     set /p epochs="训练轮数: "
-    python code/engine/train_supervised.py --epochs=%epochs%
+    python engine/train_supervised.py --epochs=%epochs%
 ) else (
     exit /b
 )
@@ -26,7 +26,7 @@ if "%choice%"=="1" (
 echo.
 echo ============================================
 echo   训练结束！
-echo   模型: code\engine\saved\mini_xception_best.pth
-echo   映射: code\engine\saved\class_mapping.json
+echo   模型: engine\saved\mini_xception_best.pth
+echo   映射: engine\saved\class_mapping.json
 echo ============================================
 pause

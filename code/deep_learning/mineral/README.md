@@ -82,15 +82,17 @@ python 8classes/scripts/train.py --config 8classes/configs/_smoke.yaml
 
 所有超参集中在 yaml，`train.py` 本身不含实验参数。新增实验 = 复制一份 yaml 改名、调整参数、运行时用 `--config` 指定。
 
-**`baseline.yaml`（正式训练起点）**
+**`baseline.yaml`（阶段1：冻结backbone，只训练分类头）**
 
-- 模型：`resnet18`（ImageNet 预训练，全参数微调）
+- 模型：`resnet18`（ImageNet 预训练，`freeze_backbone=true`，仅训练最后的 fc 层 ~5K 参数）
 - 数据：`img_size=224`，`num_workers=0`（Windows 下单进程）
-- 训练：`batch_size=32`，`epochs=30`，`Adam(lr=1e-4, weight_decay=1e-4)`
-- 调度：`StepLR(step_size=7, gamma=0.1)`
-- 早停：`patience=8`
+- 训练：`batch_size=32`，`epochs=15`，`Adam(lr=1e-3, weight_decay=1e-4)`
+- 调度：`StepLR(step_size=5, gamma=0.1)`
+- 早停：`patience=5`
 - 增强：`RandomResizedCrop(0.7–1.0)` + 随机水平/垂直翻转(0.5) + 旋转 30° + 颜色抖动
-- 输出：`results/01_baseline`
+- 输出：`results/02_freeze_head`
+
+> 两阶段训练策略：阶段1冻结backbone快速适配分类头 → 阶段2解冻backbone用更小学习率全参数微调。
 
 **`_smoke.yaml`（冒烟测试）**
 
@@ -109,7 +111,11 @@ python 8classes/scripts/train.py --config 8classes/configs/_smoke.yaml
 
 ## 实验结果
 
-8 类实验尚处起点，**尚未跑过正式训练**。运行 `train.py --config baseline.yaml` 后，测试准确率、混淆矩阵、曲线会自动写入 `8classes/results/01_baseline/`，回填本表即可。
+8 类实验尚处起点，**尚未跑过正式训练**。运行 `train.py --config baseline.yaml` 后，测试准确率、混淆矩阵、曲线会自动写入 `8classes/results/02_freeze_head/`，回填本表即可。
+
+| 实验 | 配置 | 测试准确率 | 备注 |
+|------|------|-----------|------|
+| 02_freeze_head | baseline.yaml（冻结backbone） | - | 待运行 |
 
 ## 已知风险与下一步
 

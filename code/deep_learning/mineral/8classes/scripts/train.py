@@ -1,434 +1,344 @@
 # -*- coding: utf-8 -*-
-"""8 类矿物分类 - 通用训练脚本（配置驱动）。
-
-所有超参数都在 YAML 配置文件里，脚本本身不含任何实验参数。
-新增实验 = 复制一份 yaml 改参数，不需要动脚本。
-
-用法:
-    python train.py                              # 默认 configs/baseline.yaml
-    python train.py --config configs/exp02.yaml  # 指定实验配置
-    python train.py --config configs/exp02.yaml --data-root <路径>   # 覆盖数据目录
 """
-import argparse
+矿物图像分类 - 8类实验（ResNet18迁移学习，冻结backbone）
+
+阶段1：冻结卷积层，只训练最后的全连接分类头
+"""
+import os
+import time
 import copy
 import json
-import os
-import random
-import sys
-import time
 
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, models
-import matplotlib
-
-matplotlib.use("Agg")  # 无显示环境下也能保存图片
 import matplotlib.pyplot as plt
-import seaborn as sns
+import numpy as np
 from sklearn.metrics import confusion_matrix, classification_report
-import yaml
+import seaborn as sns
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
+plt.rcParams['axes.unicode_minus'] = False
 
-plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "Arial Unicode MS"]
-plt.rcParams["axes.unicode_minus"] = False
+# ==================== 1. 配置参数 ====================
+# 路径
+DATA_DIR = r"D:\智能体\code\deep_learning\mineral\8classes\data"
+SAVE_DIR = r"D:\智能体\code\deep_learning\mineral\8classes\results\02_freeze_head"
+os.makedirs(SAVE_DIR, exist_ok=True)
 
+# 训练参数
+BATCH_SIZE = 32
+NUM_EPOCHS = 15
+LEARNING_RATE = 1e-3
+WEIGHT_DECAY = 1e-4
+PATIENCE = 5  # 早停耐心值
 
-# ------------------------------ 配置与工具 ------------------------------
-def load_config(path):
-    if not os.path.isfile(path):
-        sys.exit("配置文件不存在: %s" % path)
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+# 模型参数
+MODEL_NAME = "resnet18"
+FREEZE_BACKBONE = True  # True=只训练分类头，False=全参数微调
+DROPOUT = 0.0
 
+# 训练选项
+USE_AMP = True          # 混合精度训练（仅GPU生效，加速+省显存）
+GRAD_CLIP = 1.0         # 梯度裁剪，0=关闭
 
-def set_seed(seed):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+# ImageFolder按字母顺序排列，8类顺序：
+# acanthite, actinolite, adamant, cassiterite, hematite, magnetite, quartz, topaz
+CLASS_CN = ['辉银矿', '阳起石', '金刚石', '锡石', '赤铁矿', '磁铁矿', '石英', '黄玉']
 
+DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+print(f"使用设备: {DEVICE}")
+if DEVICE.type == 'cuda':
+    print(f"GPU: {torch.cuda.get_device_name(0)}")
 
-# ------------------------------ 数据增强 ------------------------------
-def build_train_transform(aug, img_size):
-    ops = []
-    crop = aug.get("random_resized_crop") or {}
-    if crop.get("enabled"):
-        ops.append(
-            transforms.RandomResizedCrop(
-                img_size,
-                scale=tuple(crop.get("scale", [0.7, 1.0])),
-                ratio=tuple(crop.get("ratio", [0.8, 1.2])),
-            )
-        )
-    else:
-        ops.append(transforms.Resize((img_size, img_size)))
+# ==================== 2. 数据加载 ====================
+# 训练集增强
+train_transform = transforms.Compose([
+    transforms.RandomResizedCrop(224, scale=(0.7, 1.0), ratio=(0.8, 1.2)),
+    transforms.RandomHorizontalFlip(p=0.5),
+    transforms.RandomVerticalFlip(p=0.5),
+    transforms.RandomRotation(30),
+    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.1),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+])
 
-    if aug.get("horizontal_flip"):
-        ops.append(transforms.RandomHorizontalFlip(p=aug["horizontal_flip"]))
-    if aug.get("vertical_flip"):
-        ops.append(transforms.RandomVerticalFlip(p=aug["vertical_flip"]))
-    if aug.get("rotation"):
-        ops.append(transforms.RandomRotation(aug["rotation"]))
+# 验证/测试集：只缩放+归一化
+eval_transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+])
 
-    cj = aug.get("color_jitter") or {}
-    if cj:
-        ops.append(
-            transforms.ColorJitter(
-                brightness=cj.get("brightness", 0),
-                contrast=cj.get("contrast", 0),
-                saturation=cj.get("saturation", 0),
-                hue=cj.get("hue", 0),
-            )
-        )
+train_dataset = datasets.ImageFolder(os.path.join(DATA_DIR, 'train'), transform=train_transform)
+val_dataset = datasets.ImageFolder(os.path.join(DATA_DIR, 'val'), transform=eval_transform)
+test_dataset = datasets.ImageFolder(os.path.join(DATA_DIR, 'test'), transform=eval_transform)
 
-    ops.append(transforms.ToTensor())
-    ops.append(transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]))
+print(f"训练集: {len(train_dataset)} 张")
+print(f"验证集: {len(val_dataset)} 张")
+print(f"测试集: {len(test_dataset)} 张")
 
-    re_ = aug.get("random_erasing") or {}
-    if re_.get("enabled"):
-        ops.append(transforms.RandomErasing(p=re_.get("p", 0.3)))
+# Windows下单进程更稳定，num_workers=0
+train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=0)
+val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
+test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
 
-    return transforms.Compose(ops)
+# ==================== 3. 模型定义 ====================
+if MODEL_NAME == "resnet18":
+    model = models.resnet18(weights=models.ResNet18_Weights.IMAGENET1K_V1)
+elif MODEL_NAME == "resnet34":
+    model = models.resnet34(weights=models.ResNet34_Weights.IMAGENET1K_V1)
+elif MODEL_NAME == "resnet50":
+    model = models.resnet50(weights=models.ResNet50_Weights.IMAGENET1K_V1)
 
+# 替换分类头
+num_ftrs = model.fc.in_features
+if DROPOUT > 0:
+    model.fc = nn.Sequential(nn.Dropout(DROPOUT), nn.Linear(num_ftrs, len(CLASS_CN)))
+else:
+    model.fc = nn.Linear(num_ftrs, len(CLASS_CN))
 
-def build_val_transform(img_size):
-    return transforms.Compose(
-        [
-            transforms.Resize((img_size, img_size)),
-            transforms.ToTensor(),
-            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-        ]
-    )
+# 冻结backbone
+if FREEZE_BACKBONE:
+    for param in model.parameters():
+        param.requires_grad = False
+    for param in model.fc.parameters():
+        param.requires_grad = True
 
+model = model.to(DEVICE)
 
-class SafeImageFolder(datasets.ImageFolder):
-    """加载失败时自动重试，仍失败则回退为纯黑图（保留正确标签），避免单张坏图中断整个训练。"""
+# 统计参数量
+trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+total_params = sum(p.numel() for p in model.parameters())
+print(f"可训练参数: {trainable_params} / 总参数: {total_params} ({100*trainable_params/total_params:.1f}%)")
 
-    def __init__(self, root, transform=None, img_size=224):
-        super().__init__(root, transform=transform)
-        self._img_size = img_size
+# ==================== 4. 损失函数和优化器 ====================
+criterion = nn.CrossEntropyLoss()
+optimizer = optim.Adam(
+    [p for p in model.parameters() if p.requires_grad],
+    lr=LEARNING_RATE,
+    weight_decay=WEIGHT_DECAY,
+)
+scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=5, gamma=0.1)
 
-    def __getitem__(self, index):
-        for _ in range(3):
-            try:
-                return super().__getitem__(index)
-            except Exception:
-                continue
-        return torch.zeros(3, self._img_size, self._img_size), self.targets[index]
+# AMP混合精度
+scaler = torch.amp.GradScaler('cuda') if (USE_AMP and DEVICE.type == 'cuda') else None
+use_amp = USE_AMP and DEVICE.type == 'cuda'
 
+# ==================== 5. 训练循环 ====================
+def train_model(model, criterion, optimizer, scheduler, num_epochs, patience):
+    since = time.time()
 
-# ------------------------------ 模型 ------------------------------
-def _make_head(in_features, num_classes, dropout):
-    if dropout and dropout > 0:
-        return nn.Sequential(nn.Dropout(dropout), nn.Linear(in_features, num_classes))
-    return nn.Linear(in_features, num_classes)
+    best_model_wts = copy.deepcopy(model.state_dict())
+    best_acc = 0.0
+    best_epoch = 0
+    counter = 0  # 早停计数器
 
+    train_losses = []
+    val_losses = []
+    train_accs = []
+    val_accs = []
 
-def build_model(mcfg, num_classes, device):
-    name = (mcfg.get("name") or "resnet18").lower()
-    pretrained = bool(mcfg.get("pretrained", True))
-    dropout = float(mcfg.get("dropout", 0.0) or 0.0)
+    for epoch in range(num_epochs):
+        print(f'\nEpoch {epoch+1}/{num_epochs}')
+        print('-' * 30)
 
-    if name == "resnet18":
-        weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
-        model = models.resnet18(weights=weights)
-    elif name == "resnet34":
-        weights = models.ResNet34_Weights.IMAGENET1K_V1 if pretrained else None
-        model = models.resnet34(weights=weights)
-    elif name == "resnet50":
-        weights = models.ResNet50_Weights.IMAGENET1K_V1 if pretrained else None
-        model = models.resnet50(weights=weights)
-    else:
-        sys.exit("暂不支持的模型: %s（可用 resnet18 / resnet34 / resnet50）" % name)
+        # ---------- 训练阶段 ----------
+        model.train()
+        running_loss = 0.0
+        running_corrects = 0
 
-    model.fc = _make_head(model.fc.in_features, num_classes, dropout)
+        for inputs, labels in train_loader:
+            inputs = inputs.to(DEVICE)
+            labels = labels.to(DEVICE)
+            optimizer.zero_grad()
 
-    if mcfg.get("freeze_backbone"):
-        for p in model.parameters():
-            p.requires_grad = False
-        for p in model.fc.parameters():
-            p.requires_grad = True
-
-    return model.to(device)
-
-
-def build_optimizer(tcfg, model):
-    name = (tcfg.get("optimizer") or "adam").lower()
-    lr = float(tcfg.get("lr", 1e-4))
-    wd = float(tcfg.get("weight_decay", 0.0))
-    params = [p for p in model.parameters() if p.requires_grad]
-    if name == "adam":
-        return optim.Adam(params, lr=lr, weight_decay=wd)
-    if name == "adamw":
-        return optim.AdamW(params, lr=lr, weight_decay=wd)
-    if name == "sgd":
-        return optim.SGD(params, lr=lr, momentum=0.9, weight_decay=wd)
-    sys.exit("暂不支持的优化器: %s（可用 adam / adamw / sgd）" % name)
-
-
-def build_scheduler(tcfg, optimizer):
-    name = (tcfg.get("scheduler") or "none").lower()
-    if name == "steplr":
-        return optim.lr_scheduler.StepLR(
-            optimizer,
-            step_size=int(tcfg.get("step_size", 7)),
-            gamma=float(tcfg.get("gamma", 0.1)),
-        )
-    if name == "cosine":
-        return optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=int(tcfg.get("epochs", 30))
-        )
-    if name == "plateau":
-        return optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer, mode="max", factor=0.1, patience=int(tcfg.get("lr_patience", 3))
-        )
-    return None
-
-
-def pick_device(cfg_device, cli_device=None):
-    """auto = 有 CUDA 就用 CUDA，否则 CPU；也可用配置或 --device 强制指定 cuda/cpu。"""
-    want = (cli_device or cfg_device or "auto").lower()
-    if want == "cpu":
-        return torch.device("cpu")
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if want not in ("auto", ""):
-        print("警告: 指定 device=%s 但 CUDA 不可用，回退 CPU" % want)
-    return torch.device("cpu")
-
-
-# ------------------------------ 训练 / 验证 ------------------------------
-def run_epoch(model, loader, criterion, optimizer, device, train=True):
-    model.train(train)
-    running_loss, correct, total = 0.0, 0, 0
-    ctx = torch.enable_grad() if train else torch.no_grad()
-    with ctx:
-        for inputs, labels in loader:
-            inputs, labels = inputs.to(device), labels.to(device)
-            if train:
-                optimizer.zero_grad()
-            outputs = model(inputs)
-            loss = criterion(outputs, labels)
-            if train:
+            if use_amp:
+                with torch.amp.autocast('cuda'):
+                    outputs = model(inputs)
+                    loss = criterion(outputs, labels)
+                scaler.scale(loss).backward()
+                if GRAD_CLIP and GRAD_CLIP > 0:
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                outputs = model(inputs)
+                loss = criterion(outputs, labels)
                 loss.backward()
+                if GRAD_CLIP and GRAD_CLIP > 0:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
                 optimizer.step()
+
             running_loss += loss.item() * inputs.size(0)
-            _, pred = torch.max(outputs, 1)
-            total += labels.size(0)
-            correct += (pred == labels).sum().item()
-    return running_loss / max(total, 1), correct / max(total, 1)
+            _, preds = torch.max(outputs, 1)
+            running_corrects += torch.sum(preds == labels.data)
 
+        scheduler.step()
 
-def main():
-    ap = argparse.ArgumentParser(description="配置驱动的矿物分类训练")
-    ap.add_argument("--config", default=None, help="YAML 配置文件路径")
-    ap.add_argument("--data-root", default=None, help="覆盖配置中的 data.root")
-    ap.add_argument("--save-dir", default=None, help="覆盖配置中的 output.save_dir")
-    ap.add_argument("--device", default=None, help="覆盖配置中的 device（auto/cuda/cpu）")
-    args = ap.parse_args()
+        epoch_loss = running_loss / len(train_dataset)
+        epoch_acc = running_corrects.double() / len(train_dataset)
+        train_losses.append(epoch_loss)
+        train_accs.append(epoch_acc.item())
+        print(f'训练 Loss: {epoch_loss:.4f}  Acc: {epoch_acc:.4f}')
 
-    here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.dirname(here)  # 8classes/ 根目录，基于脚本位置推导，不依赖绝对路径
-    default_cfg = os.path.join(root, "configs", "baseline.yaml")
-    cfg_path = args.config or default_cfg
-    cfg = load_config(cfg_path)
+        # ---------- 验证阶段 ----------
+        model.eval()
+        running_loss = 0.0
+        running_corrects = 0
 
-    def _resolve(p, base):
-        """相对路径基于 base(8classes 根) 解析；绝对路径或 None 原样返回。"""
-        return p if p is None or os.path.isabs(p) else os.path.join(base, p)
+        with torch.no_grad():
+            for inputs, labels in val_loader:
+                inputs = inputs.to(DEVICE)
+                labels = labels.to(DEVICE)
 
-    dcfg = cfg["data"]
-    mcfg = cfg.get("model") or {}
-    tcfg = cfg["train"]
-    acfg = cfg.get("augment") or {}
-    ocfg = cfg.get("output") or {}
+                if use_amp:
+                    with torch.amp.autocast('cuda'):
+                        outputs = model(inputs)
+                        loss = criterion(outputs, labels)
+                else:
+                    outputs = model(inputs)
+                    loss = criterion(outputs, labels)
 
-    data_root = _resolve(args.data_root or dcfg["root"], root)
-    save_dir = _resolve(args.save_dir or ocfg.get("save_dir"), root)
-    if not save_dir:
-        sys.exit("配置里缺少 output.save_dir")
-    os.makedirs(save_dir, exist_ok=True)
+                running_loss += loss.item() * inputs.size(0)
+                _, preds = torch.max(outputs, 1)
+                running_corrects += torch.sum(preds == labels.data)
 
-    set_seed(int(cfg.get("seed", 42)))
-    device = pick_device(cfg.get("device"), args.device)
-    img_size = int(dcfg.get("img_size", 224))
-    if device.type == "cuda":
-        print("GPU: %s (显存 %.2f GB)" % (torch.cuda.get_device_name(0), torch.cuda.mem_get_info()[1] / 1e9))
+        epoch_loss = running_loss / len(val_dataset)
+        epoch_acc = running_corrects.double() / len(val_dataset)
+        val_losses.append(epoch_loss)
+        val_accs.append(epoch_acc.item())
+        print(f'验证 Loss: {epoch_loss:.4f}  Acc: {epoch_acc:.4f}')
 
-    print("=" * 60)
-    print("配置文件: %s" % cfg_path)
-    print("设备: %s | 图像尺寸: %d" % (device, img_size))
-    print("=" * 60)
-
-    train_ds = SafeImageFolder(
-        os.path.join(data_root, "train"), transform=build_train_transform(acfg, img_size), img_size=img_size
-    )
-    val_ds = SafeImageFolder(
-        os.path.join(data_root, "val"), transform=build_val_transform(img_size), img_size=img_size
-    )
-    test_ds = SafeImageFolder(
-        os.path.join(data_root, "test"), transform=build_val_transform(img_size), img_size=img_size
-    )
-
-    num_classes = len(train_ds.classes)
-    class_names = list(train_ds.classes)
-    classes_cn = cfg.get("classes_cn") or class_names
-    if len(classes_cn) != num_classes:
-        print("警告: classes_cn 数量(%d) 与数据类别数(%d) 不符，改用目录名" % (len(classes_cn), num_classes))
-        classes_cn = class_names
-
-    print("类别(%d): %s" % (num_classes, class_names))
-    print("中文名: %s" % classes_cn)
-    print("训练集 %d / 验证集 %d / 测试集 %d" % (len(train_ds), len(val_ds), len(test_ds)))
-
-    nw = int(dcfg.get("num_workers", 0))
-    if nw <= 0:
-        # 0 / 负数 = 自动：Windows 下多进程加载易因 spawn 报错，保持 0；
-        # Linux/Mac 用多进程并行读图（≤4 进程，避免吃满 CPU）。
-        nw = 0 if sys.platform == "win32" else min(4, os.cpu_count() or 1)
-    pin = bool(dcfg.get("pin_memory", False)) and device.type == "cuda"
-    bs = int(tcfg["batch_size"])
-    train_loader = DataLoader(train_ds, batch_size=bs, shuffle=True, num_workers=nw, pin_memory=pin)
-    val_loader = DataLoader(val_ds, batch_size=bs, shuffle=False, num_workers=nw, pin_memory=pin)
-    test_loader = DataLoader(test_ds, batch_size=bs, shuffle=False, num_workers=nw, pin_memory=pin)
-
-    model = build_model(mcfg, num_classes, device)
-    criterion = nn.CrossEntropyLoss()
-    optimizer = build_optimizer(tcfg, model)
-    scheduler = build_scheduler(tcfg, optimizer)
-
-    epochs = int(tcfg.get("epochs", 30))
-    es = tcfg.get("early_stopping") or {}
-    es_on = bool(es.get("enabled", False))
-    patience = int(es.get("patience", 8))
-
-    best_acc, best_epoch, best_wts, counter = 0.0, 0, None, 0
-    hist = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
-    t0 = time.time()
-
-    for ep in range(1, epochs + 1):
-        try:
-            tr_l, tr_a = run_epoch(model, train_loader, criterion, optimizer, device, True)
-            va_l, va_a = run_epoch(model, val_loader, criterion, None, device, False)
-        except RuntimeError as e:
-            msg = str(e).lower()
-            if "out of memory" in msg or "memory allocation" in msg or "cuda error" in msg:
-                if device.type == "cuda":
-                    torch.cuda.empty_cache()
-                print("\n[显存不足] %s" % e)
-                print("建议: 调小 train.batch_size（如 8 或 16）或 data.img_size（如 160），或设 device: cpu")
-                sys.exit(1)
-            raise
-        hist["train_loss"].append(tr_l)
-        hist["train_acc"].append(tr_a)
-        hist["val_loss"].append(va_l)
-        hist["val_acc"].append(va_a)
-
-        if va_a > best_acc:
-            best_acc, best_epoch, counter = va_a, ep, 0
-            best_wts = copy.deepcopy(model.state_dict())
-            torch.save(best_wts, os.path.join(save_dir, "best_model.pth"))
-            flag = "  *best*"
+        # ---------- 保存最佳模型 + 早停 ----------
+        if epoch_acc > best_acc:
+            best_acc = epoch_acc
+            best_epoch = epoch + 1
+            counter = 0
+            best_model_wts = copy.deepcopy(model.state_dict())
+            torch.save(best_model_wts, os.path.join(SAVE_DIR, 'best_model.pth'))
+            print(f'  >>> 新最佳模型! 验证准确率: {best_acc:.4f}')
         else:
             counter += 1
-            flag = "  (%d/%d)" % (counter, patience)
+            print(f'  未提升 ({counter}/{patience})')
 
-        if scheduler is not None:
-            if isinstance(scheduler, optim.lr_scheduler.ReduceLROnPlateau):
-                scheduler.step(va_a)
-            else:
-                scheduler.step()
-
-        print(
-            "Epoch %2d/%d  train_loss=%.4f acc=%.4f | val_loss=%.4f acc=%.4f | best=%.4f%s  %.0fs"
-            % (ep, epochs, tr_l, tr_a, va_l, va_a, best_acc, flag, time.time() - t0)
-        )
-
-        if es_on and counter >= patience:
-            print("早停触发：连续 %d 轮验证准确率未提升" % patience)
+        if counter >= patience:
+            print(f'\n早停触发！连续{patience}轮验证准确率未提升')
             break
 
-    model.load_state_dict(best_wts)
+    time_elapsed = time.time() - since
+    print(f'\n训练完成，耗时 {time_elapsed//60:.0f}分{time_elapsed%60:.0f}秒')
+    print(f'最佳验证准确率: {best_acc:.4f} (第{best_epoch}轮)')
 
-    # ------------------------------ 测试评估 ------------------------------
-    model.eval()
-    all_pred, all_label = [], []
-    with torch.no_grad():
-        for inputs, labels in test_loader:
-            inputs = inputs.to(device)
-            out = model(inputs)
-            all_pred.extend(out.argmax(1).cpu().numpy())
-            all_label.extend(labels.numpy())
-    all_pred = np.array(all_pred)
-    all_label = np.array(all_label)
-    test_acc = float((all_pred == all_label).mean())
+    # 加载最佳模型
+    model.load_state_dict(best_model_wts)
+    return model, train_losses, val_losses, train_accs, val_accs, best_acc, best_epoch
 
-    report = classification_report(all_label, all_pred, target_names=classes_cn, digits=4)
-    print("\n测试集准确率: %.2f%%" % (test_acc * 100))
-    print(report)
 
-    with open(os.path.join(save_dir, "classification_report.txt"), "w", encoding="utf-8") as f:
-        f.write("测试集准确率: %.2f%%\n\n" % (test_acc * 100))
-        f.write(report)
+# ==================== 6. 开始训练 ====================
+model, train_losses, val_losses, train_accs, val_accs, best_acc, best_epoch = train_model(
+    model, criterion, optimizer, scheduler, NUM_EPOCHS, PATIENCE
+)
 
-    record = {
-        "config_file": os.path.basename(cfg_path),
-        "config": cfg,
-        "results": {
-            "num_classes": num_classes,
-            "classes": class_names,
-            "best_val_acc": round(best_acc, 4),
-            "best_epoch": best_epoch,
-            "epochs_trained": len(hist["train_loss"]),
-            "test_acc": round(test_acc * 100, 2),
-        },
+# ==================== 7. 测试集评估 ====================
+print('\n' + '='*50)
+print('测试集评估')
+print('='*50)
+
+model.eval()
+all_preds = []
+all_labels = []
+
+with torch.no_grad():
+    for inputs, labels in test_loader:
+        inputs = inputs.to(DEVICE)
+        if use_amp:
+            with torch.amp.autocast('cuda'):
+                outputs = model(inputs)
+        else:
+            outputs = model(inputs)
+        _, preds = torch.max(outputs, 1)
+        all_preds.extend(preds.cpu().numpy())
+        all_labels.extend(labels.numpy())
+
+all_preds = np.array(all_preds)
+all_labels = np.array(all_labels)
+test_acc = (all_preds == all_labels).mean() * 100
+print(f'测试集准确率: {test_acc:.2f}%')
+
+# 分类报告
+report = classification_report(all_labels, all_preds, target_names=CLASS_CN, digits=4)
+print('\n分类报告:')
+print(report)
+
+with open(os.path.join(SAVE_DIR, 'classification_report.txt'), 'w', encoding='utf-8') as f:
+    f.write(f'测试集准确率: {test_acc:.2f}%\n\n')
+    f.write(report)
+
+# 保存训练记录
+record = {
+    'config': {
+        'model': MODEL_NAME,
+        'freeze_backbone': FREEZE_BACKBONE,
+        'num_classes': len(CLASS_CN),
+        'batch_size': BATCH_SIZE,
+        'learning_rate': LEARNING_RATE,
+        'weight_decay': WEIGHT_DECAY,
+        'patience': PATIENCE,
+        'use_amp': use_amp,
+        'grad_clip': GRAD_CLIP,
+    },
+    'results': {
+        'best_val_acc': float(best_acc),
+        'best_epoch': best_epoch,
+        'test_acc': float(test_acc),
+        'total_epochs': len(train_losses),
+        'trainable_params': trainable_params,
+        'total_params': total_params,
     }
-    with open(os.path.join(save_dir, "record.json"), "w", encoding="utf-8") as f:
-        json.dump(record, f, ensure_ascii=False, indent=2)
+}
+with open(os.path.join(SAVE_DIR, 'record.json'), 'w', encoding='utf-8') as f:
+    json.dump(record, f, ensure_ascii=False, indent=2)
 
-    # ------------------------------ 结果图 ------------------------------
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
-    eps = range(1, len(hist["train_loss"]) + 1)
-    ax1.plot(eps, hist["train_loss"], "b-", label="训练损失")
-    ax1.plot(eps, hist["val_loss"], "r-", label="验证损失")
-    ax1.set_xlabel("Epoch")
-    ax1.set_ylabel("Loss")
-    ax1.set_title("损失曲线")
-    ax1.legend()
-    ax1.grid(alpha=0.3)
-    ax2.plot(eps, [a * 100 for a in hist["train_acc"]], "b-", label="训练准确率")
-    ax2.plot(eps, [a * 100 for a in hist["val_acc"]], "r-", label="验证准确率")
-    ax2.set_xlabel("Epoch")
-    ax2.set_ylabel("准确率 (%)")
-    ax2.set_title("准确率曲线")
-    ax2.legend()
-    ax2.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(os.path.join(save_dir, "training_curves.png"), dpi=150)
-    plt.close()
+# ==================== 8. 保存结果图 ====================
+# 训练曲线
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
 
-    cm = confusion_matrix(all_label, all_pred)
-    plt.figure(figsize=(9, 7))
-    sns.heatmap(
-        cm, annot=True, fmt="d", cmap="Blues", xticklabels=classes_cn, yticklabels=classes_cn
-    )
-    plt.title("混淆矩阵 (测试准确率: %.2f%%)" % (test_acc * 100))
-    plt.xlabel("预测类别")
-    plt.ylabel("真实类别")
-    plt.xticks(rotation=45, ha="right")
-    plt.tight_layout()
-    plt.savefig(os.path.join(save_dir, "confusion_matrix.png"), dpi=150)
-    plt.close()
+epochs_range = range(1, len(train_losses)+1)
+ax1.plot(epochs_range, train_losses, 'b-', label='训练损失', linewidth=2)
+ax1.plot(epochs_range, val_losses, 'r-', label='验证损失', linewidth=2)
+ax1.set_xlabel('Epoch')
+ax1.set_ylabel('Loss')
+ax1.set_title('训练/验证损失曲线')
+ax1.legend()
+ax1.grid(True, alpha=0.3)
 
-    print("结果已保存到: %s" % save_dir)
+ax2.plot(epochs_range, [a*100 for a in train_accs], 'b-', label='训练准确率', linewidth=2)
+ax2.plot(epochs_range, [a*100 for a in val_accs], 'r-', label='验证准确率', linewidth=2)
+ax2.set_xlabel('Epoch')
+ax2.set_ylabel('准确率 (%)')
+ax2.set_title('训练/验证准确率曲线')
+ax2.legend()
+ax2.grid(True, alpha=0.3)
 
+plt.tight_layout()
+plt.savefig(os.path.join(SAVE_DIR, 'training_curves.png'), dpi=150, bbox_inches='tight')
+plt.close()
 
-if __name__ == "__main__":
-    main()
+# 混淆矩阵
+cm = confusion_matrix(all_labels, all_preds)
+plt.figure(figsize=(12, 10))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', xticklabels=CLASS_CN, yticklabels=CLASS_CN)
+plt.title(f'混淆矩阵 (测试准确率: {test_acc:.2f}%)')
+plt.xlabel('预测类别')
+plt.ylabel('真实类别')
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+plt.savefig(os.path.join(SAVE_DIR, 'confusion_matrix.png'), dpi=150, bbox_inches='tight')
+plt.close()
+
+print(f'\n所有结果已保存到: {SAVE_DIR}')
+print(f'测试准确率: {test_acc:.2f}%')
