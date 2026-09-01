@@ -1,6 +1,6 @@
 ﻿# 矿物图像分类项目
 
-基于深度学习的矿物图像分类项目，用于学习迁移学习、模型训练与调优流程。
+基于深度学习的矿物图像分类，用于学习**迁移学习 + 模型训练/调优**全流程。当前主实验为 **8 类（Top-8）**分类：`train.py` 以 YAML 配置驱动，新增实验只需复制一份 yaml 改参数，无需改动脚本。
 
 ## 项目结构
 
@@ -12,7 +12,7 @@
 │   │   ├── baseline.yaml       # 正式训练配置（resnet18, bs=32, epochs=30）
 │   │   └── _smoke.yaml         # 冒烟测试配置（2 类小数据快速验证）
 │   ├── scripts/
-│   │   └── train.py            # 训练入口（--config/--data-root/--save-dir）
+│   │   └── train.py            # 训练入口（--config/--data-root/--save-dir/--device）
 │   └── results/                # 训练产物（按 output.save_dir 输出）
 ├── scripts/                    # 通用脚本（跨类数）
 │   └── utils/
@@ -21,78 +21,102 @@
 └── README.md
 ```
 
+## 环境
+
+- Python 虚拟环境：`.venv_gpu`（含 torch / torchvision 等 GPU 依赖）。
+- 激活：
+  ```powershell
+  .\.venv_gpu\Scripts\activate
+  ```
+- 依赖未就绪时，先运行 `python scripts/utils/check_gpu.py` 自检 GPU 与关键库是否可用。
+
 ## 数据集
 
-### 10类（当前快速实验）
-每类200张（120 train / 40 val / 40 test）
+由 `scripts/utils/prepare_topk.py` 从大库（`D:\智能体\data\data_collection_classify\mineral\processed\images\species`）抽取**样本量最多的 Top-K 类**自动构建，按 `0.6 / 0.2 / 0.2` 划分 train/val/test。
 
-| 索引 | 英文名 | 中文名 |
+- 当前 `--topk 8 --per-class 500` → **8 类、每类约 500 张（train 300 / val 100 / test 100），共约 4000 张**。
+- `train.py` 用 `ImageFolder` 按**目录名字母序**映射类别索引，`baseline.yaml` 的 `classes_cn` 已与之对应。
+
+| 索引 | 目录名 | 中文名 |
 |------|--------|--------|
-| 0 | beryl | 绿柱石 |
-| 1 | calcite | 方解石 |
-| 2 | cassiterite | 锡石 |
-| 3 | corundum | 刚玉 |
-| 4 | gold | 自然金 |
-| 5 | hematite | 赤铁矿 |
-| 6 | magnetite | 磁铁矿 |
-| 7 | malachite | 孔雀石 |
-| 8 | pyrite | 黄铁矿 |
-| 9 | quartz | 石英 |
+| 0 | acanthite | 辉银矿 |
+| 1 | actinolite | 阳起石 |
+| 2 | adamant | 金刚石 |
+| 3 | cassiterite | 锡石 |
+| 4 | hematite | 赤铁矿 |
+| 5 | magnetite | 磁铁矿 |
+| 6 | quartz | 石英 |
+| 7 | topaz | 黄玉 |
 
-### 20类
-每类200张，包含辉银矿、阳起石、金刚石、钠长石、毒砂、绿柱石、方解石、锡石、刚玉、透辉石、自然金、赤铁矿、磁铁矿、孔雀石、微斜长石、正长石、黄铁矿、石英、自然银、黄玉
+重新生成数据：
 
-## 实验结果
-
-### 10类实验
-| 实验 | 配置 | 测试准确率 | 训练时间 |
-|------|------|-----------|---------|
-| 01_baseline | ResNet18 + weight_decay=1e-4 + 早停8 | **80.50%** | 12分46秒 |
-
-### 20类实验
-| 实验 | 配置 | 验证准确率 | 说明 |
-|------|------|-----------|------|
-| 01 | StepLR7 + 15epoch | - | 基线 |
-| 02 | StepLR7 + 25epoch | - | 增加epoch |
-| 03 | StepLR15 + 25epoch | - | 调整学习率调度 |
-| 04 | 加强增强 + 正则化 + 早停 | - | - |
-| 05 | 减弱增强 + Dropout0.3 + weight_decay | - | - |
-| 06 | 无Dropout + weight_decay + 早停8 | 82.75% | 最佳配置 |
-| 07 | TTA测试对比 | - | TTA提升+1.75% |
+```powershell
+python scripts/utils/prepare_topk.py --topk 8 --per-class 500
+# 仅预览不落盘：追加 --dry-run
+# 换类数（如 12 / 20 类）：改 --topk
+```
 
 ## 使用方法
 
-### 1. 激活GPU环境
 ```powershell
+# 1. 激活环境
 .\.venv_gpu\Scripts\activate
+
+# 2. （首次）准备数据，已存在可跳过
+python scripts/utils/prepare_topk.py --topk 8 --per-class 500
+
+# 3. 训练（默认 baseline.yaml）
+python 8classes/scripts/train.py --config 8classes/configs/baseline.yaml
+
+# 4. 冒烟测试：2 类小数据、1 个 epoch，快速验证整条管道
+python 8classes/scripts/train.py --config 8classes/configs/_smoke.yaml
 ```
 
-### 2. 训练模型
-```powershell
-# 10类快速实验
-python 10classes/scripts/train_baseline.py
+常用覆盖参数：
 
-# 20类训练（最佳配置v4）
-python 20classes/scripts/train_v4_no_dropout.py
-```
+- `--data-root <路径>`：覆盖数据目录
+- `--save-dir <路径>`：覆盖结果输出目录
+- `--device auto|cuda|cpu`：指定设备
 
+## 配置说明
 
-## 最佳配置（10类）
-- **模型**: ResNet18（ImageNet预训练，全参数微调）
-- **数据增强**: RandomResizedCrop(0.7-1.0) + 水平/垂直翻转 + 旋转30° + 颜色抖动
-- **优化器**: Adam(lr=0.0001, weight_decay=1e-4)
-- **学习率调度**: StepLR(step_size=7, gamma=0.1)
-- **早停**: patience=8
-- **批次大小**: 32
-- **训练时间**: ~13分钟（GPU）
+所有超参集中在 yaml，`train.py` 本身不含实验参数。新增实验 = 复制一份 yaml 改名、调整参数、运行时用 `--config` 指定。
 
-## 已知问题
-1. **磁铁矿↔赤铁矿混淆**: 都是黑色金属矿物，容易混淆
-2. **石英识别率低**: 石英形态多样，透明/白色特征不明显
-3. **数据量小**: 每类只有120张训练图，容易过拟合
+**`baseline.yaml`（正式训练起点）**
 
-## 下一步计划
-1. 在10类模型上测试TTA效果
-2. 尝试ResNet50（预期+3~5%）
-3. 针对混淆类做数据增强优化
-4. 扩展到76类全分类
+- 模型：`resnet18`（ImageNet 预训练，全参数微调）
+- 数据：`img_size=224`，`num_workers=0`（Windows 下单进程）
+- 训练：`batch_size=32`，`epochs=30`，`Adam(lr=1e-4, weight_decay=1e-4)`
+- 调度：`StepLR(step_size=7, gamma=0.1)`
+- 早停：`patience=8`
+- 增强：`RandomResizedCrop(0.7–1.0)` + 随机水平/垂直翻转(0.5) + 旋转 30° + 颜色抖动
+- 输出：`results/01_baseline`
+
+**`_smoke.yaml`（冒烟测试）**
+
+- 仅 `辉银矿 / 石英` 2 类，`batch_size=8`，`epochs=1`，早停关闭
+- 数据目录 `_smoke_data`、输出 `_smoke_out`，用于快速验证管道是否跑通
+
+## 训练输出
+
+结果按 `output.save_dir` 写入（`8classes/results/01_baseline/`）：
+
+- `best_model.pth`：验证集最佳权重
+- `classification_report.txt`：测试集逐类精确率/召回率/F1
+- `record.json`：本次实验的配置与指标摘要
+- `training_curves.png`：训练/验证损失与准确率曲线
+- `confusion_matrix.png`：测试集混淆矩阵
+
+## 实验结果
+
+8 类实验尚处起点，**尚未跑过正式训练**。运行 `train.py --config baseline.yaml` 后，测试准确率、混淆矩阵、曲线会自动写入 `8classes/results/01_baseline/`，回填本表即可。
+
+## 已知风险与下一步
+
+- **黑色金属矿物易混淆**：磁铁矿(magnetite) ↔ 赤铁矿(hematite) 同为深色金属矿物，是已知的高混淆风险对，训练后可重点看混淆矩阵。
+- **石英形态多样**：石英(quartz) 透明/白色、形态差异大，可能识别偏弱。
+- 下一步：
+  1. 跑通 `01_baseline`（resnet18）正式训练；
+  2. 对比 `resnet34 / resnet50` backbone；
+  3. 针对易混淆对做数据增强/过采样；
+  4. 如需更多类，改 `prepare_topk.py --topk` 重抽（如 12 / 20 类）。
