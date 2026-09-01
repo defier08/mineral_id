@@ -3,7 +3,7 @@ seed: 42
 data:
   root: _smoke_data  # 相对 8classes/ 根（train.py 基于脚本位置解析）
   img_size: 224
-  num_workers: 0
+  num_workers: 0   # 0=自动：Windows 用 0，Linux/Mac 自动多进程
   pin_memory: false
 classes_cn: [辉银矿, 石英]
 model:

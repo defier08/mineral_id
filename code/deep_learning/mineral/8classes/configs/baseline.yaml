@@ -9,7 +9,7 @@ seed: 42
 data:
   root: data  # 相对 8classes/ 根（train.py 基于脚本位置解析）
   img_size: 224
-  num_workers: 0          # Windows 下保持 0；Linux/Mac 可设 4
+  num_workers: 0          # 0=自动：Windows 用 0，Linux/Mac 自动多进程(≤4)
   pin_memory: true        # 仅在使用 CUDA 时生效
 
 # ImageFolder 按目录名字母序排列，中文名必须与之对应

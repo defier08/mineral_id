@@ -289,6 +289,10 @@ def main():
     print("训练集 %d / 验证集 %d / 测试集 %d" % (len(train_ds), len(val_ds), len(test_ds)))
 
     nw = int(dcfg.get("num_workers", 0))
+    if nw <= 0:
+        # 0 / 负数 = 自动：Windows 下多进程加载易因 spawn 报错，保持 0；
+        # Linux/Mac 用多进程并行读图（≤4 进程，避免吃满 CPU）。
+        nw = 0 if sys.platform == "win32" else min(4, os.cpu_count() or 1)
     pin = bool(dcfg.get("pin_memory", False)) and device.type == "cuda"
     bs = int(tcfg["batch_size"])
     train_loader = DataLoader(train_ds, batch_size=bs, shuffle=True, num_workers=nw, pin_memory=pin)
