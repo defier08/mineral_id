@@ -1,0 +1,60 @@
+# 8 类矿物分类 - 基线实验
+# 所有超参数集中在此，训练脚本 8classes/scripts/train.py 不含任何实验参数。
+# 新增实验：复制本文件改名后调整参数，运行时用 --config 指定。
+
+experiment: 01_baseline
+seed: 42
+
+# ---------------- 数据 ----------------
+data:
+  root: data  # 相对 8classes/ 根（train.py 基于脚本位置解析）
+  img_size: 224
+  num_workers: 0          # Windows 下保持 0；Linux/Mac 可设 4
+  pin_memory: true        # 仅在使用 CUDA 时生效
+
+# ImageFolder 按目录名字母序排列，中文名必须与之对应
+# acanthite / actinolite / adamant / cassiterite / hematite / magnetite / quartz / topaz
+classes_cn: [辉银矿, 阳起石, 金刚石, 锡石, 赤铁矿, 磁铁矿, 石英, 黄玉]
+
+# ---------------- 模型 ----------------
+model:
+  name: resnet18          # resnet18 / resnet34 / resnet50
+  pretrained: true        # 使用 ImageNet 预训练权重
+  dropout: 0.0            # 0 表示不加 Dropout
+  freeze_backbone: false  # true = 只训练最后的分类头（特征提取模式）
+
+# ---------------- 训练超参 ----------------
+train:
+  batch_size: 32
+  epochs: 30
+  optimizer: adam         # adam / adamw / sgd
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  scheduler: steplr       # none / steplr / cosine / plateau
+  step_size: 7
+  gamma: 0.1
+  early_stopping:
+    enabled: true
+    patience: 8
+
+# ---------------- 数据增强 ----------------
+augment:
+  random_resized_crop:
+    enabled: true
+    scale: [0.7, 1.0]
+    ratio: [0.8, 1.2]
+  horizontal_flip: 0.5
+  vertical_flip: 0.5
+  rotation: 30
+  color_jitter:
+    brightness: 0.2
+    contrast: 0.2
+    saturation: 0.1
+    hue: 0.0
+  random_erasing:
+    enabled: false
+    p: 0.3
+
+# ---------------- 输出 ----------------
+output:
+  save_dir: results/01_baseline  # 相对 8classes/ 根
