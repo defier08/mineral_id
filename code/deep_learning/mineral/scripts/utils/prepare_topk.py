@@ -14,6 +14,13 @@ import random
 import shutil
 import sys
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "Arial Unicode MS"]
+plt.rcParams["axes.unicode_minus"] = False
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
@@ -46,6 +53,28 @@ def scan_classes(source):
         if files:
             classes[name] = files
     return classes
+
+
+def plot_distribution(picked, per_class, out_dir):
+    """保存 Top-K 各类图片数量分布柱状图到 out_dir/class_distribution.png。"""
+    names = [n for n, _ in picked]
+    avail = [len(files) for _, files in picked]
+    taken = [min(per_class, n) for n in avail]
+    fig, ax = plt.subplots(figsize=(max(8, len(names) * 1.3), 5))
+    ax.bar(names, avail, color="#4C72B0", label="可用数量")
+    ax.bar(names, taken, color="#C44E52", alpha=0.55, label="抽取数量")
+    ax.set_xlabel("类别")
+    ax.set_ylabel("图片数量")
+    ax.set_title("Top-%d 类图片数量分布" % len(picked))
+    ax.legend()
+    for i, (a, t) in enumerate(zip(avail, taken)):
+        ax.text(i, a, str(t), ha="center", va="bottom", fontsize=9, color="#C44E52")
+    plt.xticks(rotation=45, ha="right")
+    plt.tight_layout()
+    save = os.path.join(out_dir, "class_distribution.png")
+    fig.savefig(save, dpi=150)
+    plt.close(fig)
+    print("类别分布图已保存: %s" % save)
 
 
 def main():
@@ -115,6 +144,7 @@ def main():
                 if not os.path.exists(dst):
                     shutil.copy2(src, dst)
 
+    plot_distribution(picked, args.per_class, args.out)
     print("\n完成，数据集输出到: %s" % args.out)
     print("\n%-16s %8s %8s %8s %8s" % ("类别", "train", "val", "test", "合计"))
     print("-" * 52)
