@@ -1,0 +1,11 @@
+# 8 类矿物分类训练依赖
+# 安装：python -m venv .venv_gpu && .venv_gpu\Scripts\activate && pip install -r requirements.txt
+# 注意：torch/torchvision 需匹配机器 CUDA 版本；GPU 机器按 PyTorch 官方指引装对应 wheel，
+#       CPU 机器去掉 --index-url 的 cu 后缀即可。
+numpy>=1.23
+torch>=2.0
+torchvision>=0.15
+matplotlib>=3.6
+seaborn>=0.12
+scikit-learn>=1.2
+pyyaml>=6.0
