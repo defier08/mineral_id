@@ -3,12 +3,13 @@
 // 三个主页面：识别工作台(/) / 矿物图鉴(/atlas) / 关于(/about)
 // 使用 HTML5 History 模式，无 hash 后缀
 // ============================================================
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import Identify from '@/pages/Identify.vue'
 import Atlas from '@/pages/Atlas.vue'
 import About from '@/pages/About.vue'
 
-const routes = [
+/** 路由表；三个页面静态导入，随首屏一起打包。 */
+const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'identify',

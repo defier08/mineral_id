@@ -1,77 +1,75 @@
 @echo off
-REM çŸ¿ç‰©è¯†åˆ«æ™ºèƒ½ä½“ â€” ä¸€é”®å¯åŠ¨è„šæœ¬
-REM åŒå‡»è¿è¡Œå³å¯åŒæ—¶å¯åŠ¨å‰åŽç«¯
+REM ¿óÎïÊ¶±ðÖÇÄÜÌå - Ò»¼üÆô¶¯½Å±¾
+REM Ë«»÷ÔËÐÐ£º¼ì²éÒÀÀµ²¢Æô¶¯ºó¶Ë(8000) + Ç°¶Ë(5173)
 
 setlocal
+set "ROOT=%~dp0"
+set "BACKEND_DIR=%ROOT%"
+set "FRONTEND_DIR=%ROOT%mineral-id-ui"
+set "VENV_PY=%ROOT%.venv\Scripts\python.exe"
 
-set ROOT=%~dp0
-set BACKEND_DIR=%ROOT%
-set FRONTEND_DIR=%ROOT%mineral-id-ui
+echo ============================================
+echo  ¿óÎïÊ¶±ðÖÇÄÜÌå - Æô¶¯ÖÐ
+echo ============================================
 
-echo ========================================
-echo  çŸ¿ç‰©è¯†åˆ«æ™ºèƒ½ä½“ â€” å¯åŠ¨ä¸­
-echo ========================================
-
-REM æ£€æŸ¥ Python
-where python >nul 2>nul
-if errorlevel 1 (
-    echo [é”™è¯¯] æœªæ‰¾åˆ° Pythonï¼Œè¯·å…ˆå®‰è£… Python 3.13+
+REM ---- ¼ì²éÐéÄâ»·¾³ ----
+if not exist "%VENV_PY%" (
+    echo [´íÎó] Î´ÕÒµ½ÐéÄâ»·¾³: .venv
+    echo        ÇëÏÈÔÚ code Ä¿Â¼Ö´ÐÐ:
+    echo           python -m venv .venv
+    echo           .venv\Scripts\pip install -r requirements.txt
     pause
     exit /b 1
 )
 
-REM æ£€æŸ¥ Node
-where node >nul 2>nul
+REM ---- ¼ì²é MongoDB ----
+echo [¼ì²é] MongoDB ...
+"%VENV_PY%" -c "import socket;s=socket.socket();s.settimeout(2);s.connect(('127.0.0.1',27017));s.close()" >nul 2>nul
 if errorlevel 1 (
-    echo [é”™è¯¯] æœªæ‰¾åˆ° Node.jsï¼Œè¯·å…ˆå®‰è£… Node.js 18+
-    pause
-    exit /b 1
+    echo        MongoDB Î´ÔËÐÐ£¬³¢ÊÔÆô¶¯...
+    net start MongoDB >nul 2>nul
+    if errorlevel 1 echo [¾¯¸æ] ÎÞ·¨Æô¶¯ MongoDB£¬ÇëÊÖ¶¯Æô¶¯ºóÖØÊÔ
+) else (
+    echo        MongoDB Õý³£
 )
 
-REM æ£€æŸ¥ MongoDB
-echo [æ£€æŸ¥] MongoDB ...
-ping -n 1 localhost >nul 2>nul
-if errorlevel 1 (
-    echo [è­¦å‘Š] æ— æ³• ping localhostï¼Œè¯·ç¡®ä¿ MongoDB å·²å¯åŠ¨
-)
-
-REM æ£€æŸ¥ Ollama
-echo [æ£€æŸ¥] Ollama ...
-powershell -Command "try { (Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -TimeoutSec 3 -UseBasicParsing).StatusCode } catch { 0 }" > "%TEMP%\ollama_check.txt" 2>nul
+REM ---- ¼ì²é Ollama ----
+echo [¼ì²é] Ollama ...
+powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -TimeoutSec 3 -UseBasicParsing).StatusCode } catch { 0 }" > "%TEMP%\ollama_check.txt" 2>nul
 findstr /C:"200" "%TEMP%\ollama_check.txt" >nul
 if errorlevel 1 (
-    echo [è­¦å‘Š] Ollama æœªè¿è¡Œæˆ–æ— æ³•è¿žæŽ¥
+    echo [¾¯¸æ] Ollama Î´ÔËÐÐ£¬ÁÄÌì/×ÔÈ»ÓïÑÔÊ¶±ð»áÊÜÓ°Ïì
+) else (
+    echo        Ollama Õý³£
 )
 
-REM å®‰è£…å‰ç«¯ä¾èµ–ï¼ˆå¦‚æœªå®‰è£…ï¼‰
+REM ---- ¼ì²éÇ°¶ËÒÀÀµ ----
 if not exist "%FRONTEND_DIR%\node_modules" (
-    echo [å®‰è£…] å‰ç«¯ä¾èµ–ï¼ˆé¦–æ¬¡è¿è¡Œè¾ƒæ…¢ï¼‰...
+    echo [°²×°] Ç°¶ËÒÀÀµ£¨Ê×´Î½ÏÂý£©...
     cd /d "%FRONTEND_DIR%"
     call npm install
     if errorlevel 1 (
-        echo [é”™è¯¯] å‰ç«¯ä¾èµ–å®‰è£…å¤±è´¥
+        echo [´íÎó] Ç°¶ËÒÀÀµ°²×°Ê§°Ü
         pause
         exit /b 1
     )
 )
 
-REM å¯åŠ¨åŽç«¯ï¼ˆæ–°çª—å£ï¼‰
-echo [å¯åŠ¨] åŽç«¯æœåŠ¡ï¼ˆç«¯å£ 8000ï¼‰...
-start "Mineral-ID Backend" cmd /k "cd /d %BACKEND_DIR% && python -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
+REM ---- Æô¶¯ºó¶Ë£¨ÓÃÏîÄ¿ .venv£¬ÎðÓÃÏµÍ³ python£©----
+echo [Æô¶¯] ºó¶Ë  http://localhost:8000
+start "Mineral-ID Backend" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
 
-REM ç­‰å¾… 3 ç§’è®©åŽç«¯å…ˆå¯åŠ¨
 timeout /t 3 /nobreak >nul
 
-REM å¯åŠ¨å‰ç«¯ï¼ˆæ–°çª—å£ï¼‰
-echo [å¯åŠ¨] å‰ç«¯æœåŠ¡ï¼ˆç«¯å£ 5173ï¼‰...
+REM ---- Æô¶¯Ç°¶Ë ----
+echo [Æô¶¯] Ç°¶Ë  http://localhost:5173
 start "Mineral-ID Frontend" cmd /k "cd /d %FRONTEND_DIR% && npm run dev"
 
-echo ========================================
-echo  å¯åŠ¨å®Œæˆ
-echo  å‰ç«¯: http://localhost:5173/
-echo  åŽç«¯: http://localhost:8000/
-echo  å…³é—­å¯¹åº”çª—å£å³å¯åœæ­¢æœåŠ¡
-echo ========================================
-
+echo ============================================
+echo  Æô¶¯Íê³É
+echo   Ç°¶Ë:   http://localhost:5173/
+echo   ºó¶ËÎÄµµ: http://localhost:8000/docs
+echo   ¹Ø±Õ¶ÔÓ¦´°¿Ú¼´¿ÉÍ£Ö¹·þÎñ
+echo ============================================
 endlocal
 pause

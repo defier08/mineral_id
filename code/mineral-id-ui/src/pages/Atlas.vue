@@ -28,25 +28,34 @@ onMounted(async () => {
 // 筛选条件变化时自动重新加载列表（深度监听）
 watch(filters, () => load(), { deep: true })
 
-/** 清空所有筛选条件 */
+/**
+ * 清空所有筛选条件，由 watch 自动触发列表重载。
+ * @returns 无返回值。
+ */
 function clearFilters() {
   filters.value = { crystal_system: '', mineral_class: '', q: '' }
 }
 
 /**
- * 打开矿物详情抽屉
- * 先用列表中的摘要数据展示，同时异步拉取完整数据替换
+ * 打开矿物详情抽屉。
+ * @param m 列表卡片传来的矿物摘要，先立即展示避免等待白屏。
+ * @returns 无返回值；随后异步拉取完整详情替换摘要，
+ *          请求失败时保留原摘要，不把抽屉清空。
  */
 async function openDetail(m: Mineral) {
   drawerOpen.value = true
   selectedMineral.value = m
   loadingDetail.value = true
-  // 重新拉取完整详情（列表接口可能少返回某些字段）
+  // 列表接口可能少返回某些字段，详情另发一次请求
   const full = await getMineral(m.name_en)
   if (full) selectedMineral.value = full
   loadingDetail.value = false
 }
 
+/**
+ * 关闭详情抽屉。
+ * @returns 无返回值；selectedMineral 保留，下次打开时先显示上一条的缓存。
+ */
 function closeDrawer() {
   drawerOpen.value = false
 }

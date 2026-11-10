@@ -41,9 +41,15 @@ const displayName: Record<string, string> = {
   orange: '橙', green: '绿', blue: '蓝', purple: '紫', violet: '紫罗兰',
 }
 
+/** 固定颜色枚举顺序，避免对象键顺序变化导致色块位置跳动。 */
 const colorKeys = Object.keys(colorMap)
 
-/** 切换选中状态：已选则移除，未选则添加 */
+/**
+ * 切换某个颜色的选中状态。
+ * @param color 颜色英文名（colorMap 的键）。
+ * @returns 无返回值；通过 update:modelValue 发出一份新数组，
+ *          不修改 props.modelValue，符合 v-model 单向数据流。
+ */
 function toggle(color: string) {
   const next = new Set(selected.value)
   if (next.has(color)) {

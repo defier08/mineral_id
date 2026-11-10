@@ -20,7 +20,7 @@ export default {
         parchment: {
           DEFAULT: '#E8E4D8',
           dim: '#9A968A',
-          faint: '#5E5C53',
+          faint: '#7A776C',
         },
         // 矿物强调色
         malachite: '#3D8B6E',

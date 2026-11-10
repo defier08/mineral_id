@@ -19,7 +19,12 @@ const props = withDefaults(defineProps<{
 const tiltX = ref(0)
 const tiltY = ref(0)
 
-/** 鼠标移动时计算相对于屏幕中心的偏移，用于 3D 旋转视差 */
+/**
+ * 按光标相对屏幕中心的偏移计算视差角度。
+ * @param e mousemove 事件，使用 clientX / clientY。
+ * @returns 无返回值；写入 tiltX / tiltY 两个响应式角度（约 ±8°），
+ *          由模板的 rotateX / rotateY 消费。
+ */
 function onMouseMove(e: MouseEvent) {
   const cx = window.innerWidth / 2
   const cy = window.innerHeight / 2
@@ -27,6 +32,7 @@ function onMouseMove(e: MouseEvent) {
   tiltY.value = (e.clientY - cy) / cy * 8   // 垂直偏移 → X 轴旋转
 }
 
+// 监听挂在 window 上，卸载时必须成对移除，否则切换页面后会残留回调
 onMounted(() => window.addEventListener('mousemove', onMouseMove))
 onUnmounted(() => window.removeEventListener('mousemove', onMouseMove))
 </script>

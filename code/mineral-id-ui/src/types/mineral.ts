@@ -1,21 +1,22 @@
-// 共享类型 — 与后端 api/schemas.py 保持一致
+// 共享类型 — 与后端 api/schemas.py 逐字段对齐，字段名不做二次映射
 
+/** 单条规则匹配结果。 */
 export interface MatchResult {
   name_zh: string
   name_en: string
-  score: number // 0.0 ~ 1.0
+  /** 加权得分，0-1。 */
+  score: number
+  /** 得分大于 0 的维度名，用于结果卡片上的标签。 */
   matched_fields: string[]
+  /** 各维度的中文打分说明。 */
   details: Record<string, string>
 }
 
 /**
- * 物理性质识别请求
- *
- * 边界约束:
- * - hardness: 莫氏硬度范围 0-10，自动修正
- * - top_k: 范围 1-100，超出范围自动修正
+ * 用户填写的物理性质，全部可选。
+ * 数值边界（硬度 0-10、比重非负）由后端 Pydantic 校验，前端只做输入控件约束。
  */
-export interface PhysicalRequest {
+export interface PhysicalProperties {
   hardness?: number | null
   hardness_range?: [number, number] | null
   streak?: string | null
@@ -24,30 +25,39 @@ export interface PhysicalRequest {
   fracture?: string | null
   specific_gravity?: number | null
   crystal_system?: string | null
-  crystal_habit?: string[] | null
-  color?: string[] | null
-  transparency?: string[] | null
+  crystal_habit?: string[]
+  color?: string[]
+  transparency?: string[]
   reaction_to_hcl?: string | null
   magnetism?: string | null
   fluorescence?: string | null
+}
+
+/**
+ * 统一识别请求。
+ * description 与 properties 至少提供一项；同时提供时显式填写的值优先覆盖 LLM 提取值。
+ */
+export interface IdentifyRequest {
+  /** 中文自然语言描述，最长 2000 字。 */
+  description?: string
+  properties?: PhysicalProperties
+  /** 返回条数，后端限制 1-50。 */
   top_k?: number
 }
 
-export interface PhysicalResponse {
+/** 统一识别响应。 */
+export interface IdentifyResponse {
+  /** 按得分降序。 */
   results: MatchResult[]
-}
-
-export interface NLRequest {
-  description: string
-  top_k?: number
-}
-
-export interface NLResponse {
-  results: MatchResult[]
+  /** LLM 提取的性质；纯规则识别时为空字典。 */
   extracted: Record<string, unknown>
+  /** LLM 解读；纯规则识别时为空串。 */
   interpretation: string
+  /** 服务端耗时，单位毫秒。 */
+  response_time_ms: number
 }
 
+/** 图鉴中的矿物文档。 */
 export interface Mineral {
   name_zh: string
   name_en: string
@@ -78,50 +88,40 @@ export interface Mineral {
   key_identifiers: string[]
   source?: string | null
   tags: string[]
-  image_count: number              // 图片总数
-  sample_images: string[]          // 示例图 URL（最多 3 张主图）
+  /** 由服务层即时统计，不在矿物文档里存储。 */
+  image_count: number
+  /** 最多 3 个 `/api/mineral-image/...` URL，不含磁盘绝对路径。 */
+  sample_images: string[]
 }
 
+/** 图鉴分页响应：total 是筛选后的总数，items 是当前页。 */
 export interface MineralListResponse {
   total: number
   items: Mineral[]
 }
 
+/** 图鉴筛选项的去重列表。 */
 export interface MineralOptions {
   crystal_systems: string[]
   mineral_classes: string[]
 }
 
-// ---- 聊天 ----
-
 export type ChatRole = 'user' | 'assistant'
 
-/**
- * 聊天消息（单条）
- *
- * 边界约束:
- * - role: 必须是 'user' | 'assistant' | 'system'，非法值降级为 'user'
- * - content: 最大 10000 字符
- * - image: base64 最大 10MB（约 7.5MB 原图）
- */
+/** 单条对话消息；system 由后端构造，客户端只能发 user / assistant。 */
 export interface ChatMessage {
   role: ChatRole
   content: string
-  image?: string | null
 }
 
-/**
- * 聊天请求
- *
- * 边界约束:
- * - messages: 1-50 条
- * - system: 最大 5000 字符
- */
+/** 多轮对话请求，messages 按时间正序。 */
 export interface ChatRequest {
   messages: ChatMessage[]
+  /** 可选；传入会覆盖默认专家提示词，仍会做 {{CONTEXT}} 占位符替换。 */
   system?: string
 }
 
+/** 对话参考面板展示的矿物摘要，字段比 Mineral 更少。 */
 export interface ContextMineral {
   name_zh: string
   name_en: string
@@ -132,83 +132,4 @@ export interface ContextMineral {
   hardness_max?: number | null
   streak: string
   luster: string
-}
-
-export interface ChatContextData {
-  minerals: ContextMineral[]
-  keywords_used: string[]
-}
-
-export interface VisionRankItem {
-  name_zh: string
-  name_en: string
-  score: number
-}
-
-export interface ChatVisionData {
-  success: boolean
-  ranked: VisionRankItem[]
-  error: string | null
-}
-
-// ---- 统一识别接口（设计文稿 v4.0）----
-
-/**
- * 物性值包装
- *
- * 边界约束:
- * - value: 单值或数组，数组最大 20 项
- * - confidence: 必须是枚举值，非法值降级为 'observed'
- */
-export interface PropertyValue {
-  value: string | number | string[] | null
-  confidence: 'measured' | 'estimated' | 'observed'
-}
-
-/**
- * 统一识别请求
- *
- * 边界约束:
- * - image: base64 最大 10MB（约 7.5MB 原图）
- * - spectrum: CSV 文本最大 1MB
- * - coordinates: [经度, 纬度]，经度 [-180, 180]，纬度 [-90, 90]，非法值忽略
- * - properties: 对象属性数量建议 ≤ 20
- * - mode: 必须是枚举值，非法值降级为 'guided'
- * - top_k: 范围 1-100，超出范围自动修正
- */
-export interface IdentifyRequest {
-  image?: string | null
-  spectrum?: string | null
-  coordinates?: [number, number] | null
-  properties: Record<string, PropertyValue>
-  mode: 'guided' | 'expert' | 'simple'
-  top_k?: number
-}
-
-export interface PipelineStage {
-  stage: string
-  input_count: number
-  output_count: number
-  excluded_count: number
-  details: Record<string, unknown>
-  elapsed_ms: number
-}
-
-export interface Candidate {
-  rank: number
-  name_zh: string
-  name_en: string
-  formula: string
-  mineral_class: string
-  confidence: number
-  pipeline: Record<string, unknown>
-}
-
-export interface IdentifyResponse {
-  session_id: string
-  candidates: Candidate[]
-  excluded: { name_zh: string; name_en: string; reason: string }[]
-  stages: PipelineStage[]
-  next_action?: { type: string; message: string }
-  response_time_ms: number
 }

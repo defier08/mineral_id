@@ -1,8 +1,7 @@
-"""Mineral-ID: multimodal mineral/rock identification system.
+"""Mineral-ID：基于物理性质规则匹配与本地大语言模型的矿物识别系统。
 
-Four-channel architecture:
-  1. Vision (SigLIP 2 + DINOv2 + Xception)
-  2. Rule engine (physical properties matching)
-  3. Spectral (Raman + VNIR-SWIR + thermal emission)
-  4. GNN (geochemical features -> rock type)
+三条能力线：
+  1. 规则引擎 — 物理性质软匹配（engine.identification / physical_filter）
+  2. 本地 LLM — 自然语言性质提取、结果解读、多轮问答（engine.llm_client）
+  3. 图鉴检索 — MongoDB 矿物资料（api.routers.minerals）
 """

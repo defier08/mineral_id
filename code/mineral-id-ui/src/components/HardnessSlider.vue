@@ -11,9 +11,11 @@ const emit = defineEmits<{
   'update:modelValue': [value: number | null]
 }>()
 
+// 莫氏硬度量程固定 0-10，与后端 PhysicalProperties 的 ge/le 约束一致
 const MIN = 0
 const MAX = 10
 
+/** 滑块显示值；用户清除观测后仍停在中值 5，只是不再向父组件发值。 */
 const value = computed(() => props.modelValue ?? 5)
 
 // 莫氏硬度阶梯刻度参考
@@ -30,17 +32,33 @@ const mohsMarks = [
   { v: 10, label: '金刚石' },
 ]
 
+/** 滑块填充比例，0-100，供模板里的渐变宽度使用。 */
 const percent = computed(() => ((value.value - MIN) / (MAX - MIN)) * 100)
 
+/**
+ * 拖动滑块时把字符串值转成数字并向上同步。
+ * @param e input 事件，target 是 range 输入框。
+ * @returns 无返回值；发出数值型 modelValue。
+ */
 function onInput(e: Event) {
   const v = parseFloat((e.target as HTMLInputElement).value)
   emit('update:modelValue', v)
 }
 
+/**
+ * 清除硬度观测，让该项不参与打分。
+ * @returns 无返回值；发出 null，滑块本身仍停在中值 5 作为视觉占位。
+ */
 function clear() {
   emit('update:modelValue', null)
 }
 
+/**
+ * 把硬度数值翻译成野外可操作的参照物。
+ * @param v 莫氏硬度值，0-10。
+ * @returns 中文提示文本；阈值依次对应指甲 2.5、铜币 3.5、
+ *          小刀 5.5、玻璃 6.5 这几个常用分界点。
+ */
 function getReferenceText(v: number): string {
   if (v <= 2.5) return '指甲可划动'
   if (v <= 3.5) return '铜币可划动'

@@ -28,10 +28,16 @@ const classColors: Record<string, string> = {
   borate: '#9A5A4B',
 }
 
-/** 根据矿物大类获取强调色（用于色条和标签边框） */
+/**
+ * 按矿物大类取强调色，用于顶部色条与标签边框。
+ * @returns 十六进制色值；未收录的大类回落到中性灰。
+ */
 const accentColor = computed(() => classColors[props.mineral.mineral_class] || '#9A968A')
 
-/** 硬度显示文本：无值 → "—"，等值 → 单数字，范围 → "lo – hi" */
+/**
+ * 格式化硬度显示文本。
+ * @returns 无值 → `—`，上下限相等 → 单个数字，否则 → `lo – hi`。
+ */
 const hardnessRange = computed(() => {
   const lo = props.mineral.hardness_min
   const hi = props.mineral.hardness_max
@@ -40,7 +46,10 @@ const hardnessRange = computed(() => {
   return `${lo} – ${hi}`
 })
 
-/** 示例图列表（最多 3 张），对缺失字段做容错 */
+/**
+ * 取最多 3 张示例图 URL。
+ * @returns URL 数组；字段缺失时返回空数组，模板据此显示占位图。
+ */
 const samples = computed(() => (props.mineral.sample_images || []).slice(0, 3))
 </script>
 

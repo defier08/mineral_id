@@ -1,13 +1,11 @@
 [project]
 name = "mineral-id"
-version = "0.1.0"
-description = "Multimodal mineral/rock identification system"
+version = "0.2.0"
+description = "物理性质规则匹配 + 本地大语言模型的矿物识别系统"
 requires-python = ">=3.13"
 dependencies = [
     "pymongo>=4.8,<5",
     "motor>=3.5,<4",
-    "numpy>=2.0",
-    "scipy>=1.13",
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.32,<1",
     "pydantic>=2.9,<3",

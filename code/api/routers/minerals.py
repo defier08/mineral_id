@@ -22,7 +22,16 @@ async def get_minerals(
     offset: int = Query(0, ge=0),                       # 分页偏移
     min_image_count: Optional[int] = Query(None, ge=0), # 最低图片数量（>=此值才返回）
 ) -> MineralListResponse:
-    """查询矿物图鉴列表，可按图片数量过滤"""
+    """分页查询矿物图鉴列表。
+
+    参数:
+        crystal_system / mineral_class: 精确筛选，为空则不限制。
+        q: 名称关键词，大小写不敏感的正则模糊匹配。
+        limit / offset: 分页参数，limit 由 Query 限制在 1-200。
+        min_image_count: 传入时才统计图片数量并据此过滤，开销较大。
+    返回:
+        MineralListResponse，含满足条件的总数与当前页条目；条目附带示例图 URL。
+    """
     return await list_minerals(
         crystal_system=crystal_system,
         mineral_class=mineral_class,
@@ -35,13 +44,25 @@ async def get_minerals(
 
 @router.get("/options")
 async def get_options() -> dict:
-    """获取筛选项（晶系/矿物大类）"""
+    """获取图鉴筛选项的全部可选值。
+
+    返回:
+        `{"crystal_systems": [...], "mineral_classes": [...]}`，已去重排序、剔除空值。
+    """
     return await list_options()
 
 
 @router.get("/{name_en}", response_model=MineralOut)
 async def get_mineral_by_name(name_en: str) -> MineralOut:
-    """按英文名查询矿物详情"""
+    """按英文名查询单个矿物的完整资料。
+
+    参数:
+        name_en: 矿物英文名，精确匹配（如 `Quartz`）。
+    返回:
+        MineralOut 详情文档。
+    抛出:
+        HTTPException 404：数据库中没有该英文名。
+    """
     m = await get_mineral(name_en)
     if not m:
         raise HTTPException(status_code=404, detail=f"未找到矿物: {name_en}")
@@ -50,7 +71,16 @@ async def get_mineral_by_name(name_en: str) -> MineralOut:
 
 @image_router.get("/{name_en}/{index:int}")
 async def serve_mineral_image(name_en: str, index: int = 0):
-    """按矿物英文名和索引（0~2）返回示例图文件"""
+    """返回矿物示例图文件。
+
+    参数:
+        name_en: 矿物英文名。
+        index: 该矿物图片列表中的序号，从 0 开始（通常 0-2）。
+    返回:
+        image/jpeg 的 FileResponse。
+    抛出:
+        HTTPException 404：图片记录或磁盘文件不存在。
+    """
     filepath = await resolve_image_path_async(name_en, index)
     if not filepath or not filepath.exists():
         raise HTTPException(status_code=404, detail=f"图片不存在: {name_en}/{index}")

@@ -20,7 +20,11 @@ const emit = defineEmits<{
 /** 用 Set 加速已选中查找 */
 const selected = computed(() => new Set(props.modelValue))
 
-/** 切换选中状态：已选 → 移除，未选 → 添加 */
+/**
+ * 切换某个标签的选中状态。
+ * @param opt 标签文本，来自 options。
+ * @returns 无返回值；用 Set 去重后发出一份新数组，不修改 props.modelValue。
+ */
 function toggle(opt: string) {
   const next = new Set(selected.value)
   if (next.has(opt)) {
