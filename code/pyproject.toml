@@ -1,7 +1,7 @@
 [project]
 name = "mineral-id"
-version = "0.2.0"
-description = "物理性质规则匹配 + 本地大语言模型的矿物识别系统"
+version = "0.3.0"
+description = "单对话框矿物问答：本地规则匹配给出候选，本地大模型按需解读"
 requires-python = ">=3.13"
 dependencies = [
     "pymongo>=4.8,<5",

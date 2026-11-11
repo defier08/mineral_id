@@ -1,153 +1,93 @@
-# CodeWiki — Mineral-ID
+# Mineral-ID 代码地图
 
-物理性质规则匹配 + 本地大语言模型的矿物识别系统。不含任何视觉模型、深度学习模型或云端推理。
+## 1. 这是什么
 
-## 1. 能力边界
+单对话框矿物问答系统。用户只输入一句话（可附图片与光谱数据），后端在几百毫秒内
+给出候选矿物与命中依据；需要口语化解释时，再按需调用本地 LLM 流式生成。
+所有推理都在本机完成，不依赖云端模型。
 
-| 能力 | 实现 | 外部依赖 |
-|---|---|---|
-| 物理性质软匹配 | `engine/physical_filter.py` | MongoDB |
-| 自然语言性质提取与结果解读 | `engine/nl_identify.py` → `engine/llm_client.py` | Ollama `qwen2.5:3b` |
-| 多轮矿物学问答（RAG + SSE 流式） | `api/services/chat_service.py` | MongoDB + Ollama |
-| 矿物图鉴浏览 | `api/routers/minerals.py` | MongoDB |
-
-**只填物理性质时不调用大模型**，整条链路离线可跑；填写描述或进入对话时才需要 Ollama。
-
-## 2. 技术栈
-
-- 后端：Python 3.13 / FastAPI / Pydantic v2 / Uvicorn / PyMongo + Motor
-- 前端：Vue 3 / Vite / TypeScript / TailwindCSS 3 / Vue Router 4 / marked
-- 存储：MongoDB `mineral_id`，集合 `minerals`
-- 本地推理：Ollama HTTP API（标准库 `urllib`，无 SDK）
-
-## 3. 目录结构
+## 2. 目录结构
 
 ```
 code/
-├─ api/                         HTTP 适配层
-│  ├─ main.py                   FastAPI 入口、CORS、路由注册
-│  ├─ schemas.py                请求/响应 Pydantic 模型
-│  ├─ routers/                  路由：identify / chat / minerals
-│  └─ services/                 用例适配：identification_service / chat_service / minerals_service
-├─ engine/                      领域层（不依赖 FastAPI）
-│  ├─ identification.py         识别编排：合并输入 → 规则匹配 → 解读
-│  ├─ physical_filter.py        Observation / MatchResult / PhysicalFilter 打分
-│  ├─ nl_identify.py            描述 ↔ 结构化性质、结果解读
-│  ├─ llm_client.py             Ollama 薄封装：chat / chat_json / stream_chat
-│  └─ demo.py                   命令行 demo
-├─ db/connection.py             MongoDB 连接
-├─ mineral-id-ui/               前端
-│  ├─ src/pages/                页面：Identify / Atlas / About
-│  ├─ src/components/           通用组件 + identify/ 业务组件
-│  ├─ src/composables/          状态：useIdentify / useChat / useMinerals
-│  ├─ src/lib/api.ts            API 客户端（含 SSE 解析）
-│  └─ src/types/mineral.ts      与后端 schema 对齐的类型
-├─ start.bat / stop.ps1         一键启停
-└─ pyproject.toml / CODEWIKI.md
+├── api/
+│   ├── main.py                 FastAPI 入口、CORS、健康检查
+│   ├── schemas.py              请求/响应模型（含图片与光谱类型契约）
+│   ├── routers/
+│   │   ├── ask.py              POST /api/ask、POST /api/explain
+│   │   └── minerals.py         图鉴与示例图
+│   └── services/
+│       ├── ask_service.py      问答编排（不调用 LLM）
+│       ├── chat_service.py     检索缓存、紧凑上下文、提示词
+│       └── minerals_service.py 图鉴查询
+├── engine/
+│   ├── identification.py       领域层：抽取 → 打分 → 模板结论
+│   ├── property_extractor.py   本地性质抽取（词表 + 正则，零模型）
+│   ├── physical_filter.py      加权规则打分
+│   ├── llm_client.py           Ollama 流式客户端（提速参数）
+│   ├── image_recognition.py    图片识别扩展点（自训练模型）
+│   └── demo.py                命令行 demo
+├── db/connection.py            MongoDB 同步/异步单例
+└── mineral-id-ui/               Vue 3 前端
+    └── src/
+        ├── pages/               Identify(问答) / Atlas(图鉴) / About
+        ├── components/identify/ ChatPanel + AnswerCard
+        ├── components/          AppLayout、MineralCard 等通用组件
+        ├── composables/         useChat / useMinerals
+        ├── lib/api.ts           HTTP + SSE 客户端
+        └── types/mineral.ts     共享类型
 ```
+
+## 3. 请求链路
+
+```
+用户一句话 → POST /api/ask
+  ├─ property_extractor（本地词表，约 1ms）
+  ├─ PhysicalFilter.match（约 10ms，矿物文档进程内缓存）
+  ├─ 抽到性质 → candidates + 命中维度 + 模板结论
+  └─ 没抽到 → search_minerals → references（对比型提问）
+  → AskResponse（百毫秒级，全程不调用 LLM）
+
+用户点「让模型详细说说」→ POST /api/explain（SSE）
+  ├─ 重算候选 + 检索资料 → 压成几行上下文
+  └─ stream_chat → message* → done
+```
+
+图鉴 `/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
 
 ## 4. 分层与依赖方向
 
-```
-前端 pages → components / composables → lib/api.ts → HTTP
-                                            ↓
-路由 api/routers  →  服务 api/services  →  领域 engine  →  数据 db
-```
+- `engine/` 是领域层，不依赖 FastAPI 或 Pydantic，命令行 demo 与 HTTP 共用同一段逻辑。
+- `api/services` 负责编排与格式转换，`api/routers` 只做校验、调用与响应封装。
+- 快速路径与 LLM 路径分离，把等待变成用户可选项；这是响应速度的主要来源。
+- 提速靠四件事：短提示词、Ollama `keep_alive` 常驻、`num_predict` 输出上限、
+  矿物文档内存缓存。不靠换模型，也不做结果缓存投机。
 
-- `engine` 不 import `api`，不 import `fastapi`；命令行 demo 直接调 `engine.identification.identify`。
-- `api/services` 只做请求转换与响应组装，不含业务规则。
-- 路由不写业务逻辑，只做输入校验与服务调用。
-- MongoDB 访问只在 `db/connection.py` 与 `engine/physical_filter.py` / `api/services/chat_service.py` 里发生。
+## 5. 扩展点
 
-## 5. API
+**图片**：前端可选图、粘贴、预览，随 `AskRequest.images` 发送 base64。
+`engine/image_recognition.py` 定义 `ImageRecognizer.predict()` 接口与
+`get_image_recognizer()` 注册点；接入自训练模型只需让该函数返回适配器实例，
+其余代码不改。未接入时 `recognize()` 明确返回 `available=False`，不伪造结果。
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| `POST` | `/api/identify` | 统一识别入口 |
-| `POST` | `/api/chat` | SSE 流式对话 |
-| `GET` | `/api/minerals` | 图鉴列表（可按晶系、大类、关键词筛选） |
-| `GET` | `/api/minerals/options` | 筛选项 |
-| `GET` | `/api/minerals/{name_en}` | 单条矿物 |
-| `GET` | `/api/mineral-image/{name_en}/{index}` | 示例图 |
-| `GET` | `/api/health` | 健康检查 |
+**光谱**：`SpectrumData` 类型契约（format / filename / wavelengths / intensities）
+已在两端定义，后端只接收、不解析、不参与匹配，也没有新增路由。
+接入光谱分析时消息协议无需改动。
 
-### `POST /api/identify`
-
-请求：
-
-```json
-{
-  "description": "暗绿色长柱状晶体，小刀能划动，条痕白色",
-  "properties": { "hardness": 7, "streak": "white" },
-  "top_k": 10
-}
-```
-
-`description` 与 `properties` 至少提供一项，否则 `400`。两者都有时，表单里显式填写的值优先于大模型提取值。
-
-响应：
-
-```json
-{
-  "results": [{ "name_zh": "…", "name_en": "…", "score": 0.82, "matched_fields": ["hardness"], "details": {} }],
-  "extracted": {},
-  "interpretation": "…",
-  "response_time_ms": 12.4
-}
-```
-
-### `POST /api/chat`
-
-`text/event-stream`，事件依次为 `context`（检索到的参考矿物）、`message`（逐 token）、`done`；失败时发 `error`。请求体是 `{ messages: [{role, content}], system? }`。
-
-## 6. 识别流程
-
-```
-description ──→ LLM 提取性质 ┐
-                            ├─→ Observation ─→ PhysicalFilter.match ─→ Top-K
-表单填写的性质（优先）     ┘                                    │
-                                                              └─→ LLM 解读（仅填描述时）
-```
-
-`engine/identification.py` 是唯一编排入口。`_coerce` 负责把大模型返回的自由格式值收敛成 `Observation` 声明的类型；这是唯一一处针对 LLM 输出的类型处理，其余层不再重复校验。
-
-## 7. 前端结构
-
-`pages/Identify.vue` 只做模式切换，业务拆成：
-
-| 文件 | 职责 |
-|---|---|
-| `components/identify/PropertyForm.vue` | 收集物理性质与描述，emit `submit` |
-| `components/identify/ResultPanel.vue` | 骨架屏 / 错误重试 / 空态 / 候选列表 / 解读 |
-| `components/identify/ChatPanel.vue` | 多轮对话、流式渲染、中断与重试 |
-| `components/identify/ContextPanel.vue` | 本轮问答检索到的参考矿物 |
-| `composables/useIdentify.ts` | 识别状态与重试 |
-| `composables/useChat.ts` | 对话状态、SSE 接收、中断 |
-
-响应式：`lg` 以上表单与结果双栏，以下单栏；`md` 以下用底部导航栏；对话高度按视口自适应。全局样式在 `src/style.css`，包含键盘焦点可见、减少动效偏好与移动端输入字号处理。
-
-## 8. 启动与验证
+## 6. 运行
 
 ```bash
-# 后端（在 code/ 下）
+# MongoDB 监听 27017，矿物数据位于 mineral_id.minerals 集合
+ollama pull qwen2.5:3b && ollama serve      # 仅按需解读需要
 uvicorn api.main:app --reload --port 8000
-
-# 前端
-cd mineral-id-ui && npm install && npm run dev
-
-# 命令行 demo（不需要 Web 服务）
-python -m engine.demo --quick --hardness 7 --streak white --luster vitreous
-python -m engine.demo --nl --desc "暗绿色长柱状，刀能划动，条痕白色"
+cd mineral-id-ui && npm run dev            # http://localhost:5173
 ```
 
-依赖服务：MongoDB 监听 `27017`；自然语言识别与对话还需要 Ollama 监听 `11434` 且已拉取 `qwen2.5:3b`。纯规则识别只需 MongoDB。
+Windows 下可双击 `code/start.bat` 一键启动前后端，`stop.ps1` 按端口关闭。
 
-前端构建检查：`npm --prefix mineral-id-ui run build`（`vue-tsc -b` + `vite build`）。
+## 7. 约定
 
-## 9. 开发约定
-
-1. **边界校验交给 Pydantic**：越界值返回 422，不在业务层静默改成默认值，避免前端拿到与提交值不一致的结果。
-2. **失败直接抛错**：不写「降级到无上下文」这类掩盖故障的兜底；流式响应只捕获 `ConnectionError` 并转成 `error` 事件，因为那属于客户端需要知道的真实故障。
-3. **路径与连接配置集中在 `db/connection.py` 与 `engine/llm_client.py`**，其他模块不硬编码地址。
-4. **前端类型与 `api/schemas.py` 一一对应**，字段名不做二次映射。
-5. **组件只管展示与收集，状态放 composable，请求放 `lib/api.ts`**。
+- 问答接口不暴露任何匹配参数：性质抽取、权重与返回条数都由服务端决定。
+- 输入边界交给 Pydantic 校验，非法值返回 422，不在业务层静默修正。
+- 函数注释写清参数与返回值语义，关键分支（缓存、抽取优先级、SSE 分帧、
+  快慢路径分离）单行说明，不做逐行翻译式注释。

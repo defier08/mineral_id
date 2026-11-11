@@ -1,41 +1,67 @@
-// 对话状态 — 消息、流式接收、中断、重试与参考矿物
+// 对话状态 — 单一对话框：提问、图片附件、结构化结果与按需解读
 import { nextTick, onUnmounted, ref } from 'vue'
 import { api } from '@/lib/api'
-import type { ChatMessage, ContextMineral } from '@/types/mineral'
+import type { AskResponse, ChatMessage, ImageAttachment } from '@/types/mineral'
 
-const GREETING = '你好，我是矿物学助手。可以问矿物鉴定、物理性质、晶系分类，也可以描述你看到的石头特征，我会引导你做下一步测试。需要精确匹配时，切到「表单识别」。'
+/** 图片附件在本地的展示形态，data 同时作为发给后端的 base64。 */
+export interface ImagePreview extends ImageAttachment {
+  data: string
+}
 
-/** 首次进入对话时展示的示例提问，用户发过消息后不再显示。 */
-export const CHAT_SUGGESTIONS = [
-  '石英和方解石有什么区别？怎么在野外区分它们？',
-  '暗绿色长柱状晶体，小刀能划动，条痕白色，可能是什么？',
-  '黄铁矿为什么叫「愚人金」？',
-  '孔雀石有什么典型特征？',
-  '硬度 7 的透明矿物可能是什么？',
+/** 对话流中的一条记录：用户消息带附件，助手消息带结构化结果。 */
+export interface ChatEntry {
+  role: 'user' | 'assistant'
+  content: string
+  images?: ImagePreview[]
+  result?: AskResponse
+  explanation?: string
+  explaining?: boolean
+}
+
+/** 首次进入时展示的示例提问，用户发过消息后不再显示。 */
+export const SUGGESTIONS = [
+  '硬度 7，白色条痕，玻璃光泽，可能是什么？',
+  '石英和方解石怎么区分？',
+  '暗绿色长柱状晶体，小刀能划动，条痕白色',
+  '比重 2.65 的透明矿物有哪些？',
 ]
 
+const MAX_IMAGES = 5
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 /**
- * 对话面板的状态与操作。
- * @returns 响应式状态（messages / input / sending / error / contextMinerals /
- *          showContext / scrollRef）与 send / retry / stop / clear 四个操作。
- *          组件卸载时会自动中断仍在进行的请求。
+ * 把 File 读成 data URL，供本地预览与后端 base64 传输共用。
+ * @param file 用户选择的图片文件。
+ * @returns `data:image/...;base64,...` 字符串。
+ */
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('读取图片失败'))
+    reader.readAsDataURL(file)
+  })
+}
+
+/**
+ * 单对话框的全部状态与操作。
+ * @returns 响应式状态（entries / input / attachments / sending / error /
+ *          scrollRef）与 addImages / removeImage / send / explain / stop /
+ *          clear 六个操作。组件卸载时自动中断仍在进行的解读。
  */
 export function useChat() {
-  const messages = ref<ChatMessage[]>([{ role: 'assistant', content: GREETING }])
+  const entries = ref<ChatEntry[]>([])
   const input = ref('')
+  const attachments = ref<ImagePreview[]>([])
   const sending = ref(false)
   const error = ref<string | null>(null)
-  const contextMinerals = ref<ContextMineral[]>([])
-  const showContext = ref(false)
   const scrollRef = ref<HTMLElement | null>(null)
 
   let abort: (() => void) | null = null
-  // 最近一次失败的用户文本，供 retry 原样重发
-  let failedText: string | null = null
 
   /**
    * 把消息容器滚到底部。
-   * @returns 无返回值；先等 DOM 更新完成，否则新消息的高度还没生效。
+   * @returns 无返回值；先等 DOM 更新完成，否则新内容的高度还没生效。
    */
   async function scrollToBottom(): Promise<void> {
     await nextTick()
@@ -43,97 +69,127 @@ export function useChat() {
   }
 
   /**
-   * 发送一条提问并接收流式回复。
-   * @param text 可选文本；不传时取输入框内容。空文本或正在生成时直接返回。
-   * @returns 无返回值；先把用户消息与一条空的助手消息放进列表，
-   *          再由 onToken 逐段追加到那条助手消息。失败时移除空助手消息。
+   * 追加待发送的图片附件。
+   * @param files 用户选中的文件列表。
+   * @returns 无返回值；非图片、超过 5MB 或超过 5 张的文件被跳过并写入 error。
+   */
+  async function addImages(files: FileList | File[]): Promise<void> {
+    for (const file of Array.from(files)) {
+      if (attachments.value.length >= MAX_IMAGES) {
+        error.value = `最多附加 ${MAX_IMAGES} 张图片`
+        break
+      }
+      if (!file.type.startsWith('image/')) continue
+      if (file.size > MAX_IMAGE_BYTES) {
+        error.value = `${file.name} 超过 5MB，已跳过`
+        continue
+      }
+      const data = await readAsDataUrl(file)
+      attachments.value.push({ name: file.name, mime: file.type, size: file.size, data })
+    }
+  }
+
+  /**
+   * 移除一条待发送附件。
+   * @param index 附件在列表中的位置。
+   * @returns 无返回值。
+   */
+  function removeImage(index: number): void {
+    attachments.value.splice(index, 1)
+  }
+
+  /**
+   * 发送一条提问并显示结构化结果，不调用 LLM。
+   * @param text 可选文本；不传时取输入框内容。空文本或正在请求时直接返回。
+   * @returns 无返回值；成功写入 result，失败把错误消息写进助手气泡。
    */
   async function send(text?: string): Promise<void> {
-    const content = (text ?? input.value).trim()
-    if (!content || sending.value) return
+    const question = (text ?? input.value).trim()
+    if (!question || sending.value) return
 
     error.value = null
-    contextMinerals.value = []
-    showContext.value = false
-    input.value = ''
-
-    messages.value.push({ role: 'user', content })
-    const assistantIndex = messages.value.push({ role: 'assistant', content: '' }) - 1
+    const images = attachments.value.map((item) => ({ ...item }))
+    entries.value.push({ role: 'user', content: question, images })
+    const index = entries.value.push({ role: 'assistant', content: '' }) - 1
     sending.value = true
+    input.value = ''
+    attachments.value = []
     await scrollToBottom()
 
-    // 只把已完成的消息发给后端，排除刚插入的空助手占位消息
-    const history = messages.value
-      .slice(0, assistantIndex)
-      .map(({ role, content: body }) => ({ role, content: body }))
+    try {
+      const result = await api.ask({ question, images })
+      entries.value[index].result = result
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '问答失败'
+      entries.value[index].content = message
+      error.value = message
+    } finally {
+      sending.value = false
+      await scrollToBottom()
+    }
+  }
 
-    abort = api.streamChat({ messages: history }, {
+  /**
+   * 为某条结果按需请求 LLM 白话解读。
+   * @param index 助手消息在 entries 中的位置。
+   * @returns 无返回值；解读文本逐段追加到该条记录，重复点击不会并发请求。
+   */
+  function explain(index: number): void {
+    const entry = entries.value[index]
+    if (!entry?.result || entry.explaining) return
+
+    const question = entry.result.question
+    const history: ChatMessage[] = entries.value
+      .slice(0, index)
+      .filter((item) => item.content)
+      .slice(-6)
+      .map((item) => ({ role: item.role, content: item.content }))
+
+    entry.explaining = true
+    entry.explanation = ''
+    abort = api.explain({ question, history }, {
       onToken: (token) => {
-        messages.value[assistantIndex].content += token
+        entries.value[index].explanation = (entries.value[index].explanation ?? '') + token
         void scrollToBottom()
-      },
-      onContext: (minerals) => {
-        contextMinerals.value = minerals
-        showContext.value = minerals.length > 0
       },
       onError: (message) => {
         error.value = message
-        failedText = content
-        if (!messages.value[assistantIndex].content) {
-          messages.value.splice(assistantIndex, 1)
-        }
-        sending.value = false
+        entries.value[index].explaining = false
         abort = null
       },
       onDone: () => {
-        sending.value = false
+        entries.value[index].explaining = false
         abort = null
-        void scrollToBottom()
       },
     })
   }
 
   /**
-   * 重发最近一次失败的提问。
-   * @returns 无返回值；若列表末尾仍是那条失败的用户消息，先移除它，
-   *          避免重试后对话里出现重复的两条。没有可重发内容时什么也不做。
-   */
-  function retry(): void {
-    if (!failedText) return
-    const text = failedText
-    failedText = null
-    const last = messages.value[messages.value.length - 1]
-    if (last?.role === 'user' && last.content === text) messages.value.pop()
-    void send(text)
-  }
-
-  /**
-   * 中断当前流式回复。
-   * @returns 无返回值；abort 会触发 onDone，这里同步复位 sending 以免按钮状态滞后。
+   * 中断当前流式解读。
+   * @returns 无返回值；abort 会触发 onDone，这里同步复位状态避免按钮卡住。
    */
   function stop(): void {
     abort?.()
     abort = null
-    sending.value = false
+    entries.value.forEach((entry) => { entry.explaining = false })
   }
 
   /**
-   * 清空对话，保留一条新的欢迎语。
-   * @returns 无返回值；同时清掉错误、参考矿物与失败记录。
+   * 清空对话与待发送附件。
+   * @returns 无返回值；正在解读时先中断。
    */
   function clear(): void {
-    if (sending.value) stop()
-    messages.value = [{ role: 'assistant', content: '对话已清空。准备好聊下一块石头了吗？' }]
+    if (abort) stop()
+    entries.value = []
+    input.value = ''
+    attachments.value = []
     error.value = null
-    contextMinerals.value = []
-    showContext.value = false
-    failedText = null
   }
 
   onUnmounted(() => abort?.())
 
   return {
-    messages, input, sending, error, contextMinerals, showContext, scrollRef,
-    send, retry, stop, clear,
+    entries, input, attachments, sending, error, scrollRef,
+    addImages, removeImage, send, explain, stop, clear,
   }
 }

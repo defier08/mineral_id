@@ -1,60 +1,88 @@
 // 共享类型 — 与后端 api/schemas.py 逐字段对齐，字段名不做二次映射
 
-/** 单条规则匹配结果。 */
-export interface MatchResult {
+/** 图片附件，为自训练识别模型预留的数据通道。 */
+export interface ImageAttachment {
+  name: string
+  mime: string
+  size: number
+  /** 可选 base64（可带 data:image/...;base64, 前缀）；模型接入前只用于上传与预览。 */
+  data?: string
+}
+
+/** 光谱数据契约（预留）：后端只接收、不解析、不参与匹配。 */
+export interface SpectrumData {
+  format: string
+  filename?: string | null
+  wavelengths: number[]
+  intensities: number[]
+}
+
+/** 一次快速问答请求，零参数：只有一句提问与可选附件。 */
+export interface AskRequest {
+  question: string
+  images?: ImageAttachment[]
+  spectrum?: SpectrumData | null
+}
+
+/** 规则匹配得到的单条候选。 */
+export interface Candidate {
   name_zh: string
   name_en: string
   /** 加权得分，0-1。 */
   score: number
-  /** 得分大于 0 的维度名，用于结果卡片上的标签。 */
+  /** 得分大于 0 的维度名。 */
   matched_fields: string[]
   /** 各维度的中文打分说明。 */
   details: Record<string, string>
 }
 
-/**
- * 用户填写的物理性质，全部可选。
- * 数值边界（硬度 0-10、比重非负）由后端 Pydantic 校验，前端只做输入控件约束。
- */
-export interface PhysicalProperties {
-  hardness?: number | null
-  hardness_range?: [number, number] | null
-  streak?: string | null
-  luster?: string | null
-  cleavage?: string | null
-  fracture?: string | null
-  specific_gravity?: number | null
-  crystal_system?: string | null
-  crystal_habit?: string[]
-  color?: string[]
-  transparency?: string[]
-  reaction_to_hcl?: string | null
-  magnetism?: string | null
-  fluorescence?: string | null
+/** 名称或关键词检索到的矿物资料摘要。 */
+export interface Reference {
+  name_zh: string
+  name_en: string
+  formula: string
+  mineral_class: string
+  crystal_system: string
+  streak: string
+  luster: string
+  hardness_min: number | null
+  hardness_max: number | null
 }
 
-/**
- * 统一识别请求。
- * description 与 properties 至少提供一项；同时提供时显式填写的值优先覆盖 LLM 提取值。
- */
-export interface IdentifyRequest {
-  /** 中文自然语言描述，最长 2000 字。 */
-  description?: string
-  properties?: PhysicalProperties
-  /** 返回条数，后端限制 1-50。 */
-  top_k?: number
+/** 本轮图片识别能力状态。 */
+export interface ImageStatus {
+  attached: number
+  available: boolean
+  message: string
 }
 
-/** 统一识别响应。 */
-export interface IdentifyResponse {
-  /** 按得分降序。 */
-  results: MatchResult[]
-  /** LLM 提取的性质；纯规则识别时为空字典。 */
+/** 一次快速问答的完整结果。 */
+export interface AskResponse {
+  question: string
+  /** rules = 提问里抽到了性质并走了打分；lookup = 只检索到相关资料。 */
+  source: 'rules' | 'lookup'
+  /** 从提问中抽到的性质，便于用户核对抽取是否准确。 */
   extracted: Record<string, unknown>
-  /** LLM 解读；纯规则识别时为空串。 */
-  interpretation: string
-  /** 服务端耗时，单位毫秒。 */
+  summary: string
+  candidates: Candidate[]
+  references: Reference[]
+  images: ImageStatus
+  spectrum_received: boolean
   response_time_ms: number
+}
+
+export type ChatRole = 'user' | 'assistant'
+
+/** 对话历史中的一条消息，供可选解读保持上下文。 */
+export interface ChatMessage {
+  role: ChatRole
+  content: string
+}
+
+/** 流式解读请求，由用户在结果卡上主动触发。 */
+export interface ExplainRequest {
+  question: string
+  history?: ChatMessage[]
 }
 
 /** 图鉴中的矿物文档。 */
@@ -104,32 +132,4 @@ export interface MineralListResponse {
 export interface MineralOptions {
   crystal_systems: string[]
   mineral_classes: string[]
-}
-
-export type ChatRole = 'user' | 'assistant'
-
-/** 单条对话消息；system 由后端构造，客户端只能发 user / assistant。 */
-export interface ChatMessage {
-  role: ChatRole
-  content: string
-}
-
-/** 多轮对话请求，messages 按时间正序。 */
-export interface ChatRequest {
-  messages: ChatMessage[]
-  /** 可选；传入会覆盖默认专家提示词，仍会做 {{CONTEXT}} 占位符替换。 */
-  system?: string
-}
-
-/** 对话参考面板展示的矿物摘要，字段比 Mineral 更少。 */
-export interface ContextMineral {
-  name_zh: string
-  name_en: string
-  formula: string
-  mineral_class: string
-  crystal_system: string
-  hardness_min?: number | null
-  hardness_max?: number | null
-  streak: string
-  luster: string
 }

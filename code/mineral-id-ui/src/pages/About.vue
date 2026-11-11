@@ -1,14 +1,14 @@
 <script setup lang="ts">
-/** About — 系统概述、技术架构、统一识别流程、数据来源与运行指南 */
+/** About — 系统概述、技术架构、问答流程、数据来源与运行指南 */
 import { Database, Cpu, Workflow, BookOpen } from 'lucide-vue-next'
 import AppLayout from '@/components/AppLayout.vue'
 import CrystalMotif from '@/components/CrystalMotif.vue'
 
 /** 概览页的三根支柱卡片；icon 是组件引用，color 对应全局强调色。 */
 const pillars = [
-  { icon: Database, title: 'MongoDB 矿物库', desc: '9 种矿石标本数据，含硬度范围、条痕、光泽、晶系、晶习、颜色变种、共生矿物等十余项物理性质。', color: 'malachite' },
-  { icon: Workflow, title: '规则匹配引擎', desc: '基于权重与集合重叠的软匹配打分器，覆盖硬度、条痕、光泽、晶系、颜色、晶习与关键鉴定特征。', color: 'chalcopyrite' },
-  { icon: Cpu, title: '本地 LLM 解读', desc: '调用 Ollama qwen2.5:3b，把自然语言描述提取为结构化性质，再用通俗中文解读匹配结果。', color: 'amethyst' },
+  { icon: Database, title: 'MongoDB 矿物库', desc: '本地矿物库含硬度范围、条痕、光泽、晶系、晶习、颜色变种等十余项物理性质，是每次回答的唯一数据依据。', color: 'malachite' },
+  { icon: Workflow, title: '本地规则问答', desc: '词表与正则从一句话里抽出性质，加权打分器给出候选与命中依据。全程不调用大模型，百毫秒级返回。', color: 'chalcopyrite' },
+  { icon: Cpu, title: '按需 LLM 解读', desc: '需要更口语的解释时再点一下，本地 Ollama 以短提示词流式补充；默认路径完全不等模型。', color: 'amethyst' },
 ]
 </script>
 
@@ -23,7 +23,9 @@ const pillars = [
           </div>
           <h1 class="font-display text-4xl lg:text-5xl text-parchment mb-4">关于本系统</h1>
           <p class="text-base text-parchment-dim leading-relaxed">
-            Mineral-ID 是一个面向地质爱好者、学生与野外工作者的矿物识别工作台。它以物理性质规则匹配为核心，配合可选的本地大模型做性质提取与结果解读，让矿物鉴定从查表式苦工变为可对话、可解释的探索过程。所有推理都在本机完成，不依赖云端视觉模型。
+            Mineral-ID 是一个面向地质爱好者、学生与野外工作者的矿物问答系统。一个对话框、零参数设置：
+            描述你看到的矿物即可得到候选与命中依据，需要解释时再让本地模型补充。所有推理都在本机完成，
+            图片识别与光谱分析留了标准接口，等待接入自训练模型。
           </p>
         </div>
         <div class="hidden lg:flex col-span-4 justify-end"><CrystalMotif :size="160" /></div>
@@ -53,10 +55,10 @@ const pillars = [
             <h3 class="text-[10px] tracking-wider-2 uppercase text-chalcopyrite mb-3">前端 · Frontend</h3>
             <ul class="text-sm text-parchment-dim space-y-1.5 font-mono">
               <li>Vue 3 + Vite + TypeScript</li>
-              <li>Vue Router 4 · 单页应用</li>
+              <li>单对话框 ChatPanel + 结构化回答卡 AnswerCard</li>
+              <li>图片导入占位（选择 / 粘贴 / 预览）</li>
               <li>TailwindCSS 3 + CSS 变量</li>
-              <li>Cormorant Garamond / Manrope / JetBrains Mono</li>
-              <li>组件 + Composable 分层</li>
+              <li>useChat · 一个 composable 管全部状态</li>
             </ul>
           </div>
           <div class="mineral-card p-6">
@@ -64,35 +66,49 @@ const pillars = [
             <ul class="text-sm text-parchment-dim space-y-1.5 font-mono">
               <li>FastAPI + Uvicorn</li>
               <li>PyMongo · MongoDB 矿物库</li>
-              <li>engine.physical_filter 规则引擎</li>
-              <li>engine.identification 识别编排</li>
-              <li>engine.llm_client · Ollama qwen2.5:3b</li>
+              <li>engine.property_extractor 本地抽取</li>
+              <li>engine.physical_filter 加权规则打分</li>
+              <li>engine.llm_client · Ollama 流式解读</li>
+              <li>engine.image_recognition 模型接入点</li>
             </ul>
           </div>
         </div>
       </section>
 
       <section class="mb-14">
-        <h2 class="font-display text-3xl text-parchment mb-6">识别流程</h2>
+        <h2 class="font-display text-3xl text-parchment mb-6">问答流程</h2>
         <p class="text-sm text-parchment-dim mb-5">
-          只有一个接口 <span class="font-mono text-chalcopyrite">POST /api/identify</span>。是否调用大模型，只取决于有没有填写自然语言描述。
+          两条路径刻意分开：默认不等模型，只有用户主动要求时才调用本地 LLM。
         </p>
         <div class="space-y-4">
           <div class="mineral-card p-5 flex items-start gap-4">
             <span class="font-display text-3xl text-chalcopyrite shrink-0">A</span>
             <div>
-              <h3 class="font-display text-lg text-parchment mb-1">只填物理性质 · 纯规则</h3>
+              <h3 class="font-display text-lg text-parchment mb-1">快速问答 · POST /api/ask</h3>
               <p class="text-sm text-parchment-dim leading-relaxed">
-                填写硬度、条痕、光泽等观测值 → 后端构造 Observation → PhysicalFilter 逐项打分 → 返回 Top-K 排名。全程不调用大模型，离线也能跑。
+                一句话提问 → 本地词表抽取硬度、条痕、光泽等性质 → 构造 Observation → PhysicalFilter 逐项打分 →
+                返回候选、命中依据与一句话结论。抽不到可打分性质时改走名称检索，返回相关资料做对比。
               </p>
             </div>
           </div>
           <div class="mineral-card p-5 flex items-start gap-4">
             <span class="font-display text-3xl text-amethyst shrink-0">B</span>
             <div>
-              <h3 class="font-display text-lg text-parchment mb-1">填写描述 · 规则 + LLM</h3>
+              <h3 class="font-display text-lg text-parchment mb-1">按需解读 · POST /api/explain</h3>
               <p class="text-sm text-parchment-dim leading-relaxed">
-                LLM 先把中文描述提取为结构化性质 → 与表单里显式填写的值合并（显式优先）→ 规则引擎打分 → LLM 用通俗中文解读 Top-3 与区分建议。
+                用户点击「让模型详细说说」才触发。把候选与检索资料压成几行上下文，用短提示词调用
+                Ollama qwen2.5:3b 流式生成白话解释；模型常驻、生成长度受限，避免长时间等待。
+              </p>
+            </div>
+          </div>
+          <div class="mineral-card p-5 flex items-start gap-4">
+            <span class="font-display text-3xl text-malachite shrink-0">C</span>
+            <div>
+              <h3 class="font-display text-lg text-parchment mb-1">扩展点 · 图片与光谱</h3>
+              <p class="text-sm text-parchment-dim leading-relaxed">
+                图片可导入、预览并随请求发送，<span class="font-mono">ImageRecognizer.predict()</span>
+                是自训练模型的接入契约；模型未接入时明确提示，不伪造识别结果。
+                光谱数据只定义了类型契约，后端接收但不解析、不参与匹配。
               </p>
             </div>
           </div>
@@ -119,17 +135,13 @@ const pillars = [
 # 2. 准备矿物库数据（mineral_id.minerals 集合）
 #    种子导入脚本未随本仓库提供，请从既有数据库或数据集导入
 
-# 3. 启动 Ollama（自然语言识别与对话需要；纯规则识别可跳过）
+# 3. 启动 Ollama（只有按需解读需要；快速问答可跳过）
 ollama pull qwen2.5:3b
 ollama serve
 
-# 4. 启动 FastAPI 后端
+# 4. 一键启动前后端（也可双击 code/start.bat）
 uvicorn api.main:app --reload --port 8000
-
-# 5. 启动前端
-cd mineral-id-ui
-npm install
-npm run dev    # http://localhost:5173</code></pre>
+cd mineral-id-ui &amp;&amp; npm run dev    # http://localhost:5173</code></pre>
       </section>
     </div>
   </AppLayout>

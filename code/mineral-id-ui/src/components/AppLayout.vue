@@ -11,7 +11,7 @@ const currentPath = computed(() => route.path)
 
 /** 顶部与移动端底部导航共用同一份配置，short 是窄屏下显示的短标签。 */
 const navItems = [
-  { path: '/', label: '识别工作台', short: '识别', icon: Compass },
+  { path: '/', label: '矿物问答', short: '问答', icon: Compass },
   { path: '/atlas', label: '矿物图鉴', short: '图鉴', icon: CrystalIcon },
   { path: '/about', label: '关于', short: '关于', icon: BookOpen },
 ]
@@ -35,7 +35,7 @@ const mohsScale = [
   <div class="min-h-screen flex flex-col">
     <header class="sticky top-0 z-40 backdrop-blur-md bg-ink-900/85 border-b border-parchment/8">
       <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-3 sm:py-4 flex items-center justify-between">
-        <RouterLink to="/" class="flex items-center gap-3 group" aria-label="返回识别工作台">
+        <RouterLink to="/" class="flex items-center gap-3 group" aria-label="返回矿物问答">
           <div class="w-9 h-9 flex items-center justify-center border border-chalcopyrite/40 rounded-sm group-hover:border-chalcopyrite transition-colors">
             <CrystalIcon class="w-5 h-5 text-chalcopyrite" />
           </div>

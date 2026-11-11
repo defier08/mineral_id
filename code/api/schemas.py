@@ -1,56 +1,55 @@
 """API 请求与响应模型。
 
-输入边界全部交给 Pydantic 校验：非法值返回 422，不在业务层静默改成默认值。
-静默修正会让前端拿到与提交值不一致的结果，排查问题时非常难定位。
+问答接口刻意不暴露任何匹配参数：用户只给一句提问（可附图片与光谱数据），
+性质抽取、权重与返回条数都由服务端决定，前端无需任何设置。
 """
 
 from pydantic import BaseModel, Field
 
 
-class PhysicalProperties(BaseModel):
-    """用户观测到的物理性质，全部可选。
+class ImageAttachment(BaseModel):
+    """图片附件，为自训练识别模型预留的数据通道。
 
-    字段名与 engine.physical_filter.Observation 一一对应，服务层可以直接
-    展开成 Observation，不需要再做一次字段映射。
-    边界：hardness 限 0-10（莫氏硬度），specific_gravity 非负；
-    列表字段默认空列表，供「未填写」与「填了空值」统一处理。
+    data 是可选的 base64（允许 `data:image/...;base64,` 前缀）；
+    模型接入前只用于上传与预览，服务端不会伪造识别结果。
     """
 
-    hardness: float | None = Field(default=None, ge=0, le=10)
-    hardness_range: tuple[float, float] | None = None
-    streak: str | None = None
-    luster: str | None = None
-    cleavage: str | None = None
-    fracture: str | None = None
-    specific_gravity: float | None = Field(default=None, ge=0)
-    crystal_system: str | None = None
-    crystal_habit: list[str] = Field(default_factory=list)
-    color: list[str] = Field(default_factory=list)
-    transparency: list[str] = Field(default_factory=list)
-    reaction_to_hcl: str | None = None
-    magnetism: str | None = None
-    fluorescence: str | None = None
+    name: str = Field(max_length=200)
+    mime: str = Field(default="image/jpeg", max_length=80)
+    size: int = Field(default=0, ge=0)
+    data: str | None = Field(default=None, max_length=8_000_000)
 
 
-class IdentifyRequest(BaseModel):
-    """统一识别请求。
+class SpectrumData(BaseModel):
+    """光谱数据契约（预留）。
 
-    description 与 properties 至少提供一项（由路由层校验）；两者都提供时，
-    以 LLM 从描述中提取的性质为底，显式填写的物理性质优先覆盖。
-    边界：description 最长 2000 字，top_k 限 1-50。
+    字段形状先定好，后端当前只接收、不解析、不参与匹配；
+    接入光谱分析时无需改动消息协议。
     """
 
-    description: str | None = Field(default=None, max_length=2000)
-    properties: PhysicalProperties = Field(default_factory=PhysicalProperties)
-    top_k: int = Field(default=10, ge=1, le=50)
+    format: str = Field(default="csv", max_length=20)
+    filename: str | None = None
+    wavelengths: list[float] = Field(default_factory=list)
+    intensities: list[float] = Field(default_factory=list)
 
 
-class MatchResultOut(BaseModel):
-    """单条规则匹配结果。
+class ChatMessage(BaseModel):
+    """对话历史中的一条消息，供可选的文字解读保持上下文。"""
 
-    score 为 0-1 的加权得分；matched_fields 是命中的维度名，
-    details 保存每个维度的具体打分说明，供前端解释「为什么是它」。
-    """
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(default="", max_length=10000)
+
+
+class AskRequest(BaseModel):
+    """一次快速问答请求。"""
+
+    question: str = Field(min_length=1, max_length=2000)
+    images: list[ImageAttachment] = Field(default_factory=list, max_length=5)
+    spectrum: SpectrumData | None = None
+
+
+class CandidateOut(BaseModel):
+    """规则匹配得到的单条候选。"""
 
     name_zh: str
     name_en: str
@@ -59,17 +58,51 @@ class MatchResultOut(BaseModel):
     details: dict[str, str]
 
 
-class IdentifyResponse(BaseModel):
-    """统一识别响应。
+class ReferenceOut(BaseModel):
+    """名称或关键词检索到的矿物资料摘要。"""
 
-    extracted 与 interpretation 只在填写了描述时有值；
-    response_time_ms 为服务端处理耗时，不含网络传输。
+    name_zh: str
+    name_en: str
+    formula: str
+    mineral_class: str
+    crystal_system: str
+    streak: str
+    luster: str
+    hardness_min: float | None = None
+    hardness_max: float | None = None
+
+
+class ImageStatusOut(BaseModel):
+    """本轮图片识别能力状态。"""
+
+    attached: int
+    available: bool
+    message: str
+
+
+class AskResponse(BaseModel):
+    """一次快速问答的完整结果。
+
+    source 为 `rules` 时 candidates 有值（提问里抽到了可打分性质）；
+    为 `lookup` 时 references 有值（对比型提问，只检索到相关资料）。
     """
 
-    results: list[MatchResultOut]
+    question: str
+    source: str
     extracted: dict = Field(default_factory=dict)
-    interpretation: str = ""
+    summary: str
+    candidates: list[CandidateOut] = Field(default_factory=list)
+    references: list[ReferenceOut] = Field(default_factory=list)
+    images: ImageStatusOut
+    spectrum_received: bool = False
     response_time_ms: float = 0
+
+
+class ExplainRequest(BaseModel):
+    """流式文字解读请求，由用户在结果卡上主动触发。"""
+
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=10)
 
 
 class MineralOut(BaseModel):
@@ -120,25 +153,3 @@ class MineralListResponse(BaseModel):
 
     total: int
     items: list[MineralOut]
-
-
-class ChatMessage(BaseModel):
-    """单条对话消息。
-
-    role 只允许 user / assistant，system 由服务端统一构造，不接受客户端传入；
-    content 最长 10000 字。
-    """
-
-    role: str = Field(pattern="^(user|assistant)$")
-    content: str = Field(default="", max_length=10000)
-
-
-class ChatRequest(BaseModel):
-    """多轮对话请求。
-
-    messages 按时间正序，至少 1 条、最多 50 条；system 可选，传入时会覆盖
-    默认的矿物学专家提示词（仍保留 {{CONTEXT}} 占位符替换）。
-    """
-
-    messages: list[ChatMessage] = Field(min_length=1, max_length=50)
-    system: str | None = Field(default=None, max_length=5000)

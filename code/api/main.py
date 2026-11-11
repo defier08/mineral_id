@@ -7,12 +7,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import chat, identify, minerals
+from api.routers import ask, minerals
 
 app = FastAPI(
     title="Mineral-ID API",
-    description="物理性质规则匹配 + 本地大语言模型的矿物识别网关",
-    version="0.2.0",
+    description="单对话框矿物问答：本地规则匹配给出候选，本地大模型按需解读",
+    version="0.3.0",
 )
 
 # 只允许 Vite 开发服务器跨源；生产环境应把 allow_origins 换成具体域名
@@ -35,7 +35,6 @@ def health() -> dict:
     return {"status": "ok", "service": "mineral-id-api"}
 
 
-app.include_router(identify.router)
+app.include_router(ask.router)
 app.include_router(minerals.router)
 app.include_router(minerals.image_router)
-app.include_router(chat.router)

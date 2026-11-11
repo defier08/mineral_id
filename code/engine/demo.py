@@ -142,20 +142,20 @@ def run_physical(args: argparse.Namespace) -> list:
 
 
 def run_nl(args: argparse.Namespace) -> list | None:
-    """运行自然语言模式（LLM 提取 + 规则匹配 + 解读）。
+    """运行自然语言模式（本地性质抽取 + 规则匹配，不调用 LLM）。
 
     参数:
         args: 命令行参数，使用 --desc 与 --top-k；未给 --desc 时读取 stdin。
     返回:
-        MatchResult 列表；用户未输入描述或本地 LLM 未就绪时返回 None。
+        MatchResult 列表；用户未输入描述时返回 None。
     """
-    from engine.identification import identify
+    from engine.identification import answer
 
     if args.desc:
         description = args.desc
     else:
         print("=" * 56)
-        print("  自然语言鉴定模式 (Qwen2.5:3b)")
+        print("  自然语言鉴定模式（本地抽取 + 规则匹配）")
         print("  用中文描述你看到的矿物特征")
         print("=" * 56)
         print()
@@ -164,32 +164,20 @@ def run_nl(args: argparse.Namespace) -> list | None:
             print("  未输入描述，退出。")
             return
 
-    print()
-    try:
-        result = identify(description=description, top_k=args.top_k)
-    except ConnectionError as error:
-        # 这一模式必须有本地 LLM；连不上就直接提示，不伪装成空结果
-        print(f"  本地 LLM 未就绪: {error}")
-        return
-
-    results = result.results
-    interpretation = result.interpretation
+    result = answer(description, top_k=args.top_k)
 
     print()
     print("=" * 56)
     print("  匹配结果")
     print("=" * 56)
-    print_results(results)
+    print_results(result.results)
 
     print()
-    print("=" * 56)
-    print("  LLM 解读")
-    print("=" * 56)
-    print()
-    print(f"  {interpretation}")
+    print(f"  抽取性质: {result.extracted}")
+    print(f"  {result.summary}")
     print()
 
-    return results
+    return result.results
 
 
 def main() -> None:
@@ -201,7 +189,7 @@ def main() -> None:
         None。--nl 走自然语言模式，其余走物理性质模式。
     """
     parser = argparse.ArgumentParser(description="规则通道 — 物理性质矿物匹配")
-    parser.add_argument("--nl", action="store_true", help="自然语言模式（用中文描述石头，LLM 提取 + 解读）")
+    parser.add_argument("--nl", action="store_true", help="自然语言模式（用中文描述石头，本地抽取 + 规则匹配）")
     parser.add_argument("--desc", help="自然语言描述（配合 --nl 使用，跳过交互输入）")
     parser.add_argument("--quick", action="store_true", help="快速模式（命令行参数，跳过交互）")
     parser.add_argument("--hardness", type=float, help="莫氏硬度")

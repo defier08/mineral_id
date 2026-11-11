@@ -1,6 +1,6 @@
 // ============================================================
 // Vue Router 路由配置
-// 三个主页面：识别工作台(/) / 矿物图鉴(/atlas) / 关于(/about)
+// 三个主页面：矿物问答(/) / 矿物图鉴(/atlas) / 关于(/about)
 // 使用 HTML5 History 模式，无 hash 后缀
 // ============================================================
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
@@ -13,7 +13,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'identify',
-    component: Identify,       // 首页：矿物识别工作台
+    component: Identify,       // 首页：单对话框矿物问答
   },
   {
     path: '/workbench',        // 兼容旧版路径，重定向到首页

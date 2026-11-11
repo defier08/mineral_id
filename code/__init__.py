@@ -1,7 +1,8 @@
-"""Mineral-ID：基于物理性质规则匹配与本地大语言模型的矿物识别系统。
+"""Mineral-ID：单对话框矿物问答系统。
 
-三条能力线：
-  1. 规则引擎 — 物理性质软匹配（engine.identification / physical_filter）
-  2. 本地 LLM — 自然语言性质提取、结果解读、多轮问答（engine.llm_client）
+能力线：
+  1. 本地规则问答 — 性质抽取 + 加权打分，毫秒级给出候选（engine.identification）
+  2. 按需 LLM 解读 — Ollama 流式白话解释（engine.llm_client）
   3. 图鉴检索 — MongoDB 矿物资料（api.routers.minerals）
+  4. 扩展点 — 图片识别留给自训练模型，光谱数据只定契约（engine.image_recognition）
 """

@@ -1,10 +1,7 @@
-"""Ollama API 薄封装 — 只用标准库，不引入 SDK。
+"""Ollama 流式调用 — 只保留问答解读需要的接口。
 
-用法:
-    from engine.llm_client import chat, chat_json, stream_chat
-    reply = chat("什么是莫氏硬度？")
-    data = chat_json("提取矿物性质", system="你是一个地质助手")
-    for token in stream_chat(messages): print(token)
+提速要点：keep_alive 让模型常驻，避免每次冷加载；num_ctx 限制上下文长度以
+缩短预填充；num_predict 限制生成长度，避免长篇回复拖慢收尾。
 """
 
 import json
@@ -15,92 +12,63 @@ from typing import Iterator
 OLLAMA_URL = "http://localhost:11434/api/chat"
 DEFAULT_MODEL = "qwen2.5:3b"
 
+# -1（整数）= 永不卸载：本地单用户场景，避免闲置后第一次提问重新加载模型（实测约 9 秒）。
+# 必须传整数：Ollama 会拒绝字符串 "-1"（HTTP 400）。
+KEEP_ALIVE = -1
+NUM_CTX = 2048
+DEFAULT_MAX_TOKENS = 200
+
 
 def _build_body(
     messages: list[dict],
     model: str = DEFAULT_MODEL,
-    stream: bool = False,
-    temperature: float = 0.0,
+    temperature: float = 0.3,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
 ) -> bytes:
-    """构造 /api/chat 的请求体。
+    """构造流式请求体。
 
     参数:
-        messages: `[{"role": ..., "content": ...}]`，已含 system 消息。
+        messages: 完整对话，首位应为精简后的 system 提示词。
         model: Ollama 模型名。
-        stream: 是否要求 Ollama 以 NDJSON 流返回。
-        temperature: 采样温度，结构化提取用 0，对话可用 0.4。
+        temperature: 采样温度，0.3 兼顾稳定与自然。
+        max_tokens: 生成上限，直接决定长回复的收尾速度。
     返回:
         UTF-8 编码的 JSON 字节串。
     """
     return json.dumps({
         "model": model,
         "messages": messages,
-        "stream": stream,
-        "options": {"temperature": temperature},
+        "stream": True,
+        "keep_alive": KEEP_ALIVE,
+        "options": {
+            "temperature": temperature,
+            "num_ctx": NUM_CTX,
+            "num_predict": max_tokens,
+        },
     }).encode("utf-8")
-
-
-def chat(
-    prompt: str,
-    system: str = "",
-    model: str = DEFAULT_MODEL,
-    timeout: int = 120,
-    temperature: float = 0.0,
-) -> str:
-    """非流式提问，等待模型生成完整回复。
-
-    参数:
-        prompt: 用户提示词。
-        system: 可选系统提示词，非空时作为第一条 system 消息。
-        model: Ollama 模型名，默认 qwen2.5:3b。
-        timeout: 请求超时秒数。
-        temperature: 采样温度，默认 0 保证结果可复现。
-    返回:
-        模型回复文本；响应里没有 content 时返回空串。
-    抛出:
-        ConnectionError：连不上 Ollama 或请求超时。
-    """
-    messages = []
-    if system:
-        messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": prompt})
-
-    body = _build_body(messages, model=model, stream=False, temperature=temperature)
-
-    req = urllib.request.Request(
-        OLLAMA_URL,
-        data=body,
-        headers={"Content-Type": "application/json"},
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data.get("message", {}).get("content", "")
-    except urllib.error.URLError as e:
-        raise ConnectionError(f"无法连接 Ollama ({OLLAMA_URL}): {e}") from e
 
 
 def stream_chat(
     messages: list[dict],
     model: str = DEFAULT_MODEL,
-    temperature: float = 0.4,
-    timeout: int = 300,
+    temperature: float = 0.3,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    timeout: int = 90,
 ) -> Iterator[str]:
-    """流式提问，逐 token 产出模型回复。
+    """流式提问，逐 token 产出回复。
 
     参数:
         messages: 完整对话列表，需自行在首位放 system 消息。
         model: Ollama 模型名。
-        temperature: 默认 0.4，让对话回复比结构化提取更自然。
-        timeout: 连接超时秒数；长回复可放宽。
+        temperature: 采样温度。
+        max_tokens: 生成上限，默认 200 token。
+        timeout: 连接超时秒数；输出受限后无需放宽到数分钟。
     返回:
-        产出文本片段的迭代器；遇到 `done: true` 帧结束。坏帧直接跳过，
-        不中断整条流。
+        产出文本片段的迭代器；遇到 `done: true` 帧结束，坏帧直接跳过。
     抛出:
         ConnectionError：连不上 Ollama（在首次迭代时抛出）。
     """
-    body = _build_body(messages, model=model, stream=True, temperature=temperature)
+    body = _build_body(messages, model=model, temperature=temperature, max_tokens=max_tokens)
 
     req = urllib.request.Request(
         OLLAMA_URL,
@@ -127,70 +95,3 @@ def stream_chat(
             content = data.get("message", {}).get("content", "")
             if content:
                 yield content
-
-
-def chat_json(
-    prompt: str,
-    system: str = "",
-    model: str = DEFAULT_MODEL,
-    timeout: int = 120,
-    max_retries: int = 2,
-    temperature: float = 0.0,
-) -> dict:
-    """要求模型只输出 JSON，解析失败时带着错误反馈重试。
-
-    参数:
-        prompt: 用户提示词；重试时会被替换成「上次输出有误 + 原始请求」。
-        system: 业务系统提示词，函数会在末尾追加「只输出 JSON」的硬约束。
-        model: Ollama 模型名。
-        timeout: 单次请求超时秒数。
-        max_retries: 最大重试次数，默认 2（共最多 3 次请求）。
-        temperature: 默认 0.0。结构化提取必须确定性输出；实测 0.1 等低非零
-            温度下 qwen2.5:3b 会明显降低「只输出 JSON」的遵从度。
-    返回:
-        解析后的 JSON 对象（dict）。
-    抛出:
-        ValueError：重试耗尽仍拿不到合法 JSON；ConnectionError 由 chat 透传。
-    """
-    json_system = (
-        system
-        + "\n\n你必须只输出一个合法的 JSON 对象，不要输出任何其他文字、解释或 markdown 代码块。"
-    )
-
-    last_error = None
-    original_prompt = prompt  # 保留原始请求，重试时不能把错误提示累积进去
-    for attempt in range(max_retries + 1):
-        raw = chat(prompt, system=json_system, model=model, timeout=timeout, temperature=temperature)
-        text = raw.strip()
-
-        # 模型偶尔仍会用 ```json ... ``` 包裹，先剥掉再解析
-        if text.startswith("```"):
-            lines = text.split("\n")
-            text = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
-
-        try:
-            parsed = json.loads(text)
-        except json.JSONDecodeError as e:
-            last_error = e
-            if attempt < max_retries:
-                prompt = (
-                    f"你上次输出不是合法 JSON（错误: {e}）。"
-                    f"请重新输出，只输出纯 JSON 对象，不要 markdown 包裹。"
-                    f"\n原始请求: {original_prompt}"
-                )
-            continue
-
-        # 「合法但全 null」说明模型没按指令提取，等同于失败，也要重试
-        if isinstance(parsed, dict) and parsed and all(v is None for v in parsed.values()):
-            last_error = "模型返回了合法 JSON 但所有字段均为 null"
-            if attempt < max_retries:
-                prompt = (
-                    f"你上次返回的 JSON 所有字段都是 null，这不符合要求。"
-                    f"请认真从描述中提取真实数值后重新输出纯 JSON 对象。"
-                    f"\n原始请求: {original_prompt}"
-                )
-            continue
-
-        return parsed
-
-    raise ValueError(f"LLM 未能输出有效 JSON（重试 {max_retries} 次后）: {last_error}")
