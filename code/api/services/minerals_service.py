@@ -6,11 +6,8 @@ from typing import Optional
 
 from db.connection import get_async_collection
 
+from api.config import delivery_root
 from api.schemas import MineralListResponse, MineralOut
-
-# mineral_images 的 storage_path 是绝对路径，这里保留根目录供排查数据位置
-DATA_ROOT = Path(r"D:\智能体\data\MineralDataSet")
-BIGLIB_DIR = DATA_ROOT / "Minerals_2023"
 
 MAX_SAMPLE_IMAGES = 3  # 每矿物返回给前端的示例图数量
 
@@ -64,7 +61,7 @@ async def _get_image_stats() -> dict[str, dict]:
         无；固定读取 `mineral_images` 集合。
     返回:
         `{英文名: {"count": 图片数, "samples": [URL, ...]}}`。
-        数据由 build_dataset.py 写入，路径字段是 storage_path（绝对路径），
+        数据由交付包导出写入，路径字段是 storage_path（相对交付根或旧库绝对路径），
         没有 is_primary，因此按 _id 排序取前 MAX_SAMPLE_IMAGES 张作为示例。
     """
     coll = get_async_collection("mineral_images")
@@ -100,6 +97,25 @@ async def _get_image_stats() -> dict[str, dict]:
     return stats
 
 
+def _resolve_storage_path(storage_path: str) -> Optional[Path]:
+    """把 storage_path 解析成实际磁盘文件。
+
+    参数:
+        storage_path: 数据库里的路径。旧库写的是绝对路径；交付包导出写的是
+            相对交付根的正斜杠路径，如 `processed/images/species/quartz/000001.jpg`。
+    返回:
+        存在的文件 Path。绝对路径直接校验；相对路径拼到环境变量
+        `MINERAL_DELIVERY_ROOT` 指定的交付根下。未配置根目录或文件不存在时返回 None。
+    """
+    path = Path(storage_path)
+    if not path.is_absolute():
+        root = delivery_root()
+        if root is None:
+            return None
+        path = root / path
+    return path if path.is_file() else None
+
+
 async def resolve_image_path_async(name_en: str, index: int) -> Optional[Path]:
     """把示例图 URL 的序号解析成磁盘上的真实文件路径。
 
@@ -107,7 +123,7 @@ async def resolve_image_path_async(name_en: str, index: int) -> Optional[Path]:
         name_en: 矿物英文名。
         index: 该矿物图片列表中的序号（按 _id 升序），从 0 开始。
     返回:
-        存在的文件 Path；查无记录、路径为空或文件已不在磁盘时返回 None。
+        存在的文件 Path；查无记录、路径为空、数据根未配置或文件不在磁盘时返回 None。
     """
     coll = get_async_collection("mineral_images")
     docs = await coll.find(
@@ -119,9 +135,7 @@ async def resolve_image_path_async(name_en: str, index: int) -> Optional[Path]:
         return None
 
     sp = docs[0].get("storage_path")
-    if sp and Path(sp).exists():
-        return Path(sp)
-    return None
+    return _resolve_storage_path(sp) if sp else None
 
 
 async def list_minerals(

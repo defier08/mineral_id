@@ -76,6 +76,9 @@ _insert_cell.py
 _insert_hier.py
 _update_hier.py
 
+# ── 本机运行配置（含机器专属路径，不入库）──
+.env.local
+
 # ── 系统 / Office 锁文件 ──
 ~$*
 Thumbs.db

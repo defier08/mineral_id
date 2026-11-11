@@ -130,18 +130,25 @@ const pillars = [
 
       <section>
         <h2 class="font-display text-3xl text-parchment mb-6">如何运行</h2>
-        <pre class="mineral-card p-5 font-mono text-xs text-parchment-dim overflow-x-auto leading-relaxed"><code># 1. 启动 MongoDB（本地 27017）
+        <pre class="mineral-card p-5 font-mono text-xs text-parchment-dim overflow-x-auto leading-relaxed"><code># 1. 启动 MongoDB（本地 27017），导入 mineral_id 三个集合
 
-# 2. 准备矿物库数据（mineral_id.minerals 集合）
-#    种子导入脚本未随本仓库提供，请从既有数据库或数据集导入
+# 2. 配置图鉴图片根目录（数据库用相对路径时需要）
+#    复制 code/.env.example 为 code/.env.local，填写：
+#    MINERAL_DELIVERY_ROOT=&lt;数据交付包目录&gt;
 
-# 3. 启动 Ollama（只有按需解读需要；快速问答可跳过）
+# 3. 安装依赖
+python -m venv .venv
+.venv\Scripts\pip install -e .
+
+# 4. 启动 Ollama（只有按需解读需要；快速问答可跳过）
 ollama pull qwen2.5:3b
 ollama serve
 
-# 4. 一键启动前后端（也可双击 code/start.bat）
+# 5. 一键启动前后端（也可双击 code/start.bat）
 uvicorn api.main:app --reload --port 8000
-cd mineral-id-ui &amp;&amp; npm run dev    # http://localhost:5173</code></pre>
+cd mineral-id-ui &amp;&amp; npm run dev    # http://localhost:5173
+
+# 跨机迁移与验收步骤见 code/MIGRATION.md</code></pre>
       </section>
     </div>
   </AppLayout>

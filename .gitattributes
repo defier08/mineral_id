@@ -1,2 +1,6 @@
 # 统一仓库内文本文件换行符为 LF，跨平台一致（Windows/Mac/Linux 均工作区 LF）
 * text=auto eol=lf
+
+# Windows 批处理必须保持 CRLF：cmd 解析括号块与 for /f 时依赖它。
+# 该文件是 GBK 编码，git 只做换行转换、不改变字节编码。
+code/start.bat text eol=crlf

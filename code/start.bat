@@ -1,5 +1,5 @@
 @echo off
-REM 矿物识别智能体 - 一键启动脚本
+REM 矿物问答 - 一键启动脚本
 REM 双击运行：检查依赖并启动后端(8000) + 前端(5173)
 
 setlocal
@@ -8,8 +8,13 @@ set "BACKEND_DIR=%ROOT%"
 set "FRONTEND_DIR=%ROOT%mineral-id-ui"
 set "VENV_PY=%ROOT%.venv\Scripts\python.exe"
 
+REM ---- 读取本机数据根配置（可选，.env.local 不入库）----
+if exist "%ROOT%.env.local" (
+    for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%ROOT%.env.local") do set "%%A=%%B"
+)
+
 echo ============================================
-echo  矿物识别智能体 - 启动中
+echo  矿物问答 - 启动中
 echo ============================================
 
 REM ---- 检查虚拟环境 ----
@@ -17,7 +22,7 @@ if not exist "%VENV_PY%" (
     echo [错误] 未找到虚拟环境: .venv
     echo        请先在 code 目录执行:
     echo           python -m venv .venv
-    echo           .venv\Scripts\pip install -r requirements.txt
+    echo           .venv\Scripts\pip install -e .
     pause
     exit /b 1
 )
@@ -38,7 +43,7 @@ echo [检查] Ollama ...
 powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -TimeoutSec 3 -UseBasicParsing).StatusCode } catch { 0 }" > "%TEMP%\ollama_check.txt" 2>nul
 findstr /C:"200" "%TEMP%\ollama_check.txt" >nul
 if errorlevel 1 (
-    echo [警告] Ollama 未运行，聊天/自然语言识别会受影响
+    echo [警告] Ollama 未运行，按需解读会受影响
 ) else (
     echo        Ollama 正常
 )

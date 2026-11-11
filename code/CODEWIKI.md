@@ -12,6 +12,7 @@
 code/
 ├── api/
 │   ├── main.py                 FastAPI 入口、CORS、健康检查
+│   ├── config.py               运行时配置（MINERAL_DELIVERY_ROOT 数据根）
 │   ├── schemas.py              请求/响应模型（含图片与光谱类型契约）
 │   ├── routers/
 │   │   ├── ask.py              POST /api/ask、POST /api/explain
@@ -74,14 +75,23 @@ code/
 已在两端定义，后端只接收、不解析、不参与匹配，也没有新增路由。
 接入光谱分析时消息协议无需改动。
 
+**数据根**：图鉴示例图由 `api/config.py` 的 `MINERAL_DELIVERY_ROOT` 指向数据交付包
+根目录，`mineral_images.storage_path` 相对它解析；旧库写死的绝对路径仍直接可用，
+所以本机不配置也能运行。跨机步骤见 `MIGRATION.md`。
+
 ## 6. 运行
 
 ```bash
-# MongoDB 监听 27017，矿物数据位于 mineral_id.minerals 集合
+# MongoDB 监听 27017，矿物数据位于 mineral_id 库
+python -m venv .venv && .venv/Scripts/pip install -e .
 ollama pull qwen2.5:3b && ollama serve      # 仅按需解读需要
 uvicorn api.main:app --reload --port 8000
 cd mineral-id-ui && npm run dev            # http://localhost:5173
 ```
+
+图鉴示例图需要指定数据交付包根目录：复制 `code/.env.example` 为 `code/.env.local`，
+把 `MINERAL_DELIVERY_ROOT` 改成交付包所在目录；`start.bat` 会自动读取。
+数据库里若仍是旧库的绝对路径，可不配置。跨机迁移与验收见 `MIGRATION.md`。
 
 Windows 下可双击 `code/start.bat` 一键启动前后端，`stop.ps1` 按端口关闭。
 
