@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, get_origin
 
 from db.connection import get_async_collection
 
@@ -12,31 +12,20 @@ from api.schemas import MineralListResponse, MineralOut
 MAX_SAMPLE_IMAGES = 3  # 每矿物返回给前端的示例图数量
 
 
-def _escape_regex(text: str) -> str:
-    """转义正则特殊字符。
-
-    参数:
-        text: 用户输入的搜索关键词。
-    返回:
-        可安全嵌入 `$regex` 的字符串，避免用户输入的 `.*` 等被当作正则执行。
-    """
-    return re.escape(text)
-
-
 # 按响应模型字段生成投影，新增字段时无需两处维护；显式排除 _id
 PROJECTION = {field: 1 for field in MineralOut.model_fields.keys()}
 PROJECTION["_id"] = 0
 
-
+# 补齐文档缺失字段，保证能直接构造 MineralOut。
+#
+# 参数:
+#     doc: MongoDB 返回的原始文档，历史桩数据可能缺字段或值为 null。
+# 返回:
+#     字段名 → 值的新字典：字符串补空串、整数补 0、列表补空列表，
+#     Optional 字段保持 None；中文名缺失时退回英文名显示。
+# 列表字段用 get_origin 判断，不能用 `is list[str]`：
+# 每次求值都会生成新的 GenericAlias 对象，identity 比较永远为 False。
 def _normalize(doc: dict) -> dict:
-    """补齐文档缺失字段，保证能直接构造 MineralOut。
-
-    参数:
-        doc: MongoDB 返回的原始文档，历史桩数据可能缺字段或值为 null。
-    返回:
-        字段名 → 值的新字典：字符串补空串、整数补 0、列表补空列表，
-        Optional 字段保持 None；中文名缺失时退回英文名显示。
-    """
     out = {}
     for k, field in MineralOut.model_fields.items():
         v = doc.get(k)
@@ -47,23 +36,22 @@ def _normalize(doc: dict) -> dict:
                 v = ""
             elif field.annotation is int:
                 v = 0
-            elif field.annotation in (list[str], Optional[list[str]]):
+            elif get_origin(field.annotation) is list:
                 v = []
             # 其余 Optional 字段保持 None
         out[k] = v
     return out
 
 
+# 统计每种矿物的图片数量与示例图 URL。
+#
+# 参数:
+#     无；固定读取 `mineral_images` 集合。
+# 返回:
+#     `{英文名: {"count": 图片数, "samples": [URL, ...]}}`。
+#     数据由交付包导出写入，路径字段是 storage_path（相对交付根或旧库绝对路径），
+#     没有 is_primary，因此按 _id 排序取前 MAX_SAMPLE_IMAGES 张作为示例。
 async def _get_image_stats() -> dict[str, dict]:
-    """统计每种矿物的图片数量与示例图 URL。
-
-    参数:
-        无；固定读取 `mineral_images` 集合。
-    返回:
-        `{英文名: {"count": 图片数, "samples": [URL, ...]}}`。
-        数据由交付包导出写入，路径字段是 storage_path（相对交付根或旧库绝对路径），
-        没有 is_primary，因此按 _id 排序取前 MAX_SAMPLE_IMAGES 张作为示例。
-    """
     coll = get_async_collection("mineral_images")
     count_pipeline = [
         {"$group": {"_id": "$name_en", "count": {"$sum": 1}}},
@@ -97,16 +85,15 @@ async def _get_image_stats() -> dict[str, dict]:
     return stats
 
 
+# 把 storage_path 解析成实际磁盘文件。
+#
+# 参数:
+#     storage_path: 数据库里的路径。旧库写的是绝对路径；交付包导出写的是
+#         相对交付根的正斜杠路径，如 `processed/images/species/quartz/000001.jpg`。
+# 返回:
+#     存在的文件 Path。绝对路径直接校验；相对路径拼到环境变量
+#     `MINERAL_DELIVERY_ROOT` 指定的交付根下。未配置根目录或文件不存在时返回 None。
 def _resolve_storage_path(storage_path: str) -> Optional[Path]:
-    """把 storage_path 解析成实际磁盘文件。
-
-    参数:
-        storage_path: 数据库里的路径。旧库写的是绝对路径；交付包导出写的是
-            相对交付根的正斜杠路径，如 `processed/images/species/quartz/000001.jpg`。
-    返回:
-        存在的文件 Path。绝对路径直接校验；相对路径拼到环境变量
-        `MINERAL_DELIVERY_ROOT` 指定的交付根下。未配置根目录或文件不存在时返回 None。
-    """
     path = Path(storage_path)
     if not path.is_absolute():
         root = delivery_root()
@@ -116,15 +103,14 @@ def _resolve_storage_path(storage_path: str) -> Optional[Path]:
     return path if path.is_file() else None
 
 
+# 把示例图 URL 的序号解析成磁盘上的真实文件路径。
+#
+# 参数:
+#     name_en: 矿物英文名。
+#     index: 该矿物图片列表中的序号（按 _id 升序），从 0 开始。
+# 返回:
+#     存在的文件 Path；查无记录、路径为空、数据根未配置或文件不在磁盘时返回 None。
 async def resolve_image_path_async(name_en: str, index: int) -> Optional[Path]:
-    """把示例图 URL 的序号解析成磁盘上的真实文件路径。
-
-    参数:
-        name_en: 矿物英文名。
-        index: 该矿物图片列表中的序号（按 _id 升序），从 0 开始。
-    返回:
-        存在的文件 Path；查无记录、路径为空、数据根未配置或文件不在磁盘时返回 None。
-    """
     coll = get_async_collection("mineral_images")
     docs = await coll.find(
         {"name_en": name_en},
@@ -138,6 +124,17 @@ async def resolve_image_path_async(name_en: str, index: int) -> Optional[Path]:
     return _resolve_storage_path(sp) if sp else None
 
 
+# 分页查询矿物列表并附带图片统计。
+#
+# 参数:
+#     crystal_system / mineral_class: 精确筛选，None 表示不限制。
+#     q: 名称关键词，转义后做大小写不敏感的中英文模糊匹配。
+#     limit / offset: 分页参数，由路由层的 Query 约束范围。
+#     min_image_count: 传入时才做图片数量过滤；因为图片数不在 minerals
+#         集合里，需要先取全量名字再回查，开销较大。
+# 返回:
+#     MineralListResponse；total 是过滤后的总数，items 是当前页条目，
+#     每条附带 image_count 与最多 3 个示例图 URL。
 async def list_minerals(
     crystal_system: Optional[str] = None,
     mineral_class: Optional[str] = None,
@@ -146,25 +143,14 @@ async def list_minerals(
     offset: int = 0,
     min_image_count: Optional[int] = None,
 ) -> MineralListResponse:
-    """分页查询矿物列表并附带图片统计。
-
-    参数:
-        crystal_system / mineral_class: 精确筛选，None 表示不限制。
-        q: 名称关键词，转义后做大小写不敏感的中英文模糊匹配。
-        limit / offset: 分页参数，由路由层的 Query 约束范围。
-        min_image_count: 传入时才做图片数量过滤；因为图片数不在 minerals
-            集合里，需要先取全量名字再回查，开销较大。
-    返回:
-        MineralListResponse；total 是过滤后的总数，items 是当前页条目，
-        每条附带 image_count 与最多 3 个示例图 URL。
-    """
     query: dict = {}
     if crystal_system:
         query["crystal_system"] = crystal_system
     if mineral_class:
         query["mineral_class"] = mineral_class
     if q:
-        safe_q = _escape_regex(q)
+        # 转义用户输入，避免 `.*` 等被当作正则执行
+        safe_q = re.escape(q)
         query["$or"] = [
             {"name_zh": {"$regex": safe_q, "$options": "i"}},
             {"name_en": {"$regex": safe_q, "$options": "i"}},
@@ -203,14 +189,13 @@ async def list_minerals(
     return MineralListResponse(total=total, items=items)
 
 
+# 按英文名精确查询矿物详情。
+#
+# 参数:
+#     name_en: 矿物英文名，精确匹配。
+# 返回:
+#     MineralOut；查无此矿物时返回 None，由路由层转成 404。
 async def get_mineral(name_en: str) -> Optional[MineralOut]:
-    """按英文名精确查询矿物详情。
-
-    参数:
-        name_en: 矿物英文名，精确匹配。
-    返回:
-        MineralOut；查无此矿物时返回 None，由路由层转成 404。
-    """
     coll = get_async_collection("minerals")
     doc = await coll.find_one({"name_en": name_en}, PROJECTION)
     if not doc:
@@ -218,15 +203,14 @@ async def get_mineral(name_en: str) -> Optional[MineralOut]:
     return MineralOut(**_normalize(doc))
 
 
+# 返回图鉴筛选项的全部可选值。
+#
+# 参数:
+#     无。
+# 返回:
+#     `{"crystal_systems": [...], "mineral_classes": [...]}`，
+#     两列都已去重、剔除空值并排序。
 async def list_options() -> dict:
-    """返回图鉴筛选项的全部可选值。
-
-    参数:
-        无。
-    返回:
-        `{"crystal_systems": [...], "mineral_classes": [...]}`，
-        两列都已去重、剔除空值并排序。
-    """
     coll = get_async_collection("minerals")
     crystal_systems = await coll.distinct("crystal_system")
     mineral_classes = await coll.distinct("mineral_class")

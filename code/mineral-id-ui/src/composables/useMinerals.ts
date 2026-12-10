@@ -16,9 +16,9 @@ interface AtlasState {
 }
 
 /**
- * 图鉴页面的状态与操作。
- * @returns state、filters、showAll，以及 loadOptions / load / loadAll /
- *          getMineral 四个方法。筛选条件变化由页面负责 watch 后调用 load。
+ * 图鉴列表状态与操作。
+ * @returns state、filters、showAll，以及 loadOptions / load / loadAll。
+ *         详情加载由 useMineralDetail 负责，本 composable 只管列表。
  */
 export function useMinerals() {
   const state = reactive<AtlasState>({
@@ -92,19 +92,5 @@ export function useMinerals() {
     await load()
   }
 
-  /**
-   * 按英文名获取单个矿物的完整详情。
-   * @param name_en 矿物英文名。
-   * @returns 完整的 Mineral；请求失败时打印警告并返回 null，由调用方决定是否保留摘要数据。
-   */
-  async function getMineral(name_en: string): Promise<Mineral | null> {
-    try {
-      return await api.getMineral(name_en)
-    } catch (e) {
-      console.warn('加载矿物详情失败', e)
-      return null
-    }
-  }
-
-  return { state, filters, showAll, loadOptions, load, loadAll, getMineral }
+  return { state, filters, showAll, loadOptions, load, loadAll }
 }

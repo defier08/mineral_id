@@ -4,17 +4,12 @@
 // 用于导航栏 Logo，比 Lucide Gem 图标更贴合矿物学主题
 // 绘制了晶体顶面菱形 + 两个侧面 + 内部高光线
 // ============================================================
-/**
- * @param class 透传给 svg 根元素的 class，尺寸与颜色由调用方通过 Tailwind 控制。
- */
-defineProps<{
-  class?: string
-}>()
+// 不声明 class prop：Vue 3 自动把调用方传入的 class 透传到根 <svg>，
+// 尺寸与颜色由调用方通过 Tailwind 控制。
 </script>
 
 <template>
   <svg
-    :class="class"
     viewBox="0 0 24 24"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"

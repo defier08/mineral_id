@@ -111,18 +111,18 @@ MINERAL_DELIVERY_ROOT=D:\mineral_delivery
 ```bat
 cd /d D:\mineral\code\mineral-id-ui
 npm install
-ollama pull qwen2.5:3b
+ollama pull qwen3:14b
 ```
 
 最后双击 `D:\mineral\code\start.bat`，它会检查 MongoDB / Ollama 并启动
-后端 `8000` 与前端 `5173`。
+后端 `8001` 与前端 `5600`。
 
 ## 3. 验收清单
 
 | # | 检查 | 期望 |
 |---|---|---|
-| 1 | `http://localhost:8000/api/health` | 200 `status=ok` |
-| 2 | `http://localhost:8000/api/minerals?limit=1` | `total=76` |
+| 1 | `http://localhost:8001/api/health` | 200 `status=ok` |
+| 2 | `http://localhost:8001/api/minerals?limit=1` | `total=76` |
 | 3 | 打开图鉴（默认「图片充足」20 种） | 卡片示例图正常显示 ← **专验数据根配置** |
 | 4 | 问「硬度 7，白色条痕，玻璃光泽」 | 首位石英，`source=rules`，百毫秒返回 |
 | 5 | 问「石英和方解石怎么区分？」 | `source=lookup`，2 条资料 |
@@ -135,11 +135,13 @@ ollama pull qwen2.5:3b
 ## 4. 系统在跑什么（接手人速览）
 
 - **问答**：`POST /api/ask` 用本地词表抽性质 + 加权规则打分，百毫秒返回候选与依据，
-  **不调用模型**；点「让模型详细说说」才走 `POST /api/explain`（SSE 流式，Ollama `qwen2.5:3b`）。
+  **不调用模型**；点「让模型详细说说」才走 `POST /api/explain`（SSE 流式，Ollama `qwen3:14b`）。
 - **图鉴**：`/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
   默认列表不带图片统计，前端传 `min_image_count` 才会附带示例图 URL。
-- **图片**：对话框可选图/粘贴/预览，随请求发 base64；`engine/image_recognition.py`
-  是给自训练模型留的 `ImageRecognizer.predict()` 接入点，**目前未接入**，不会伪造结果。
+- **图片**：对话框可选图/粘贴/预览，随请求发 base64；`engine/image_recognition.py` 已接入
+  实验15 自训练 Xception 8 分类模型（独立服务 `127.0.0.1:8010`，源码在
+  `D:\DH\projects\矿物智能体-图像\图片识别`），识别结果写进 `images.predictions`；
+  服务未启动时如实返回 available=False。
 - **光谱**：`SpectrumData` 只是前后端类型契约，后端接收但不解析、不参与匹配。
 - **数据位置**：MongoDB `mineral_id` 库（三集合）；示例图在交付包 `processed/images/`。
 - 架构与代码地图见 `CODEWIKI.md`。

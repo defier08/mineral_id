@@ -3,8 +3,8 @@ import { nextTick, onUnmounted, ref } from 'vue'
 import { api } from '@/lib/api'
 import type { AskResponse, ChatMessage, ImageAttachment } from '@/types/mineral'
 
-/** 图片附件在本地的展示形态，data 同时作为发给后端的 base64。 */
-export interface ImagePreview extends ImageAttachment {
+/** 待上传的图片附件：本地预览与后端 base64 共用同一份 data。 */
+export interface PendingImage extends ImageAttachment {
   data: string
 }
 
@@ -12,7 +12,7 @@ export interface ImagePreview extends ImageAttachment {
 export interface ChatEntry {
   role: 'user' | 'assistant'
   content: string
-  images?: ImagePreview[]
+  images?: PendingImage[]
   result?: AskResponse
   explanation?: string
   explaining?: boolean
@@ -52,11 +52,12 @@ function readAsDataUrl(file: File): Promise<string> {
 export function useChat() {
   const entries = ref<ChatEntry[]>([])
   const input = ref('')
-  const attachments = ref<ImagePreview[]>([])
+  const attachments = ref<PendingImage[]>([])
   const sending = ref(false)
   const error = ref<string | null>(null)
   const scrollRef = ref<HTMLElement | null>(null)
 
+  // 中断函数不需要触发视图更新，因此不用 ref
   let abort: (() => void) | null = null
 
   /**

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /** 单一对话框 — 提问、图片导入、结构化回答与按需解读 */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Eraser, ImagePlus, Send, Sparkles, X } from 'lucide-vue-next'
 import AnswerCard from './AnswerCard.vue'
 import { SUGGESTIONS, useChat } from '@/composables/useChat'
+import type { AskResponse } from '@/types/mineral'
 
 const {
   entries, input, attachments, sending, error, scrollRef,
@@ -12,6 +13,19 @@ const {
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const hasAsked = computed(() => entries.value.some((entry) => entry.role === 'user'))
+
+/** 把最新一条回答结果抛给父组件，供侧边栏的 Top-3 知识卡使用。 */
+const emit = defineEmits<{
+  answer: [result: AskResponse | null]
+  openDetail: [nameEn: string]
+}>()
+const latestResult = computed(() => {
+  for (let i = entries.value.length - 1; i >= 0; i -= 1) {
+    if (entries.value[i].result) return entries.value[i].result ?? null
+  }
+  return null
+})
+watch(latestResult, (result) => emit('answer', result), { immediate: true })
 
 /**
  * 处理文件选择。
@@ -63,7 +77,7 @@ function onKeydown(event: KeyboardEvent): void {
       <div v-if="!hasAsked" class="flex flex-col items-center justify-center py-10 text-center">
         <Sparkles class="w-8 h-8 text-chalcopyrite mb-4" />
         <p class="text-sm text-parchment-dim mb-1">说说你手里的矿物，或者想知道什么</p>
-        <p class="text-xs text-parchment-faint mb-5">回答来自本地矿物库的规则匹配，可以附图片作记录</p>
+        <p class="text-xs text-parchment-faint mb-5">回答以本地矿物库规则匹配为主，可附图片交给识别模型辅助判断</p>
         <div class="flex flex-wrap justify-center gap-1.5 max-w-xl">
           <button
             v-for="suggestion in SUGGESTIONS" :key="suggestion" type="button"
@@ -107,6 +121,7 @@ function onKeydown(event: KeyboardEvent): void {
               v-if="entry.result" :result="entry.result"
               :explanation="entry.explanation" :explaining="entry.explaining"
               @explain="explain(index)" @stop="stop"
+              @open-detail="emit('openDetail', $event)"
             />
             <p v-else-if="entry.content">{{ entry.content }}</p>
             <span v-else-if="sending" class="typing-dots" aria-label="正在匹配"><i /><i /><i /></span>
@@ -156,7 +171,7 @@ function onKeydown(event: KeyboardEvent): void {
         </button>
       </div>
       <p class="mt-2 text-[10px] font-mono text-parchment-faint">
-        图片导入为预留通道，识别模型接入前不会参与匹配 · 光谱数据接口已预留
+        图片会交给本地识别服务（未启动时如实提示） · 光谱数据接口已预留
       </p>
     </div>
   </div>

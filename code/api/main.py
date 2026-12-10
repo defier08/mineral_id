@@ -1,7 +1,7 @@
 """FastAPI 入口
 
 启动：
-    uvicorn api.main:app --reload --port 8000
+    uvicorn api.main:app --host 127.0.0.1 --port 8001
 """
 
 from fastapi import FastAPI
@@ -15,7 +15,7 @@ app = FastAPI(
     version="0.3.0",
 )
 
-# 只允许 Vite 开发服务器跨源；生产环境应把 allow_origins 换成具体域名
+# 正常开发经 Vite proxy 同源转发；这里兼容 5173 直连调试，生产环境换成具体域名
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -25,13 +25,12 @@ app.add_middleware(
 )
 
 
+# 健康检查，供监控探活与负载均衡轮询。
+#
+# 返回:
+#     固定为 `{"status": "ok", "service": "mineral-id-api"}`。
 @app.get("/api/health")
 def health() -> dict:
-    """健康检查，供监控探活与负载均衡轮询。
-
-    返回:
-        固定为 `{"status": "ok", "service": "mineral-id-api"}`。
-    """
     return {"status": "ok", "service": "mineral-id-api"}
 
 

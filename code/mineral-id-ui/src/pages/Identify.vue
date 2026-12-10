@@ -1,13 +1,30 @@
 <script setup lang="ts">
-/** 矿物问答 — 单一对话框入口，零参数 */
+/** 矿物问答 — 对话框 + 侧边栏 Top-3 知识卡 */
+import { computed, ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import CrystalMotif from '@/components/CrystalMotif.vue'
+import MineralDetailDrawer from '@/components/MineralDetailDrawer.vue'
 import ChatPanel from '@/components/identify/ChatPanel.vue'
+import KnowledgeCard from '@/components/identify/KnowledgeCard.vue'
+import { useMineralDetail } from '@/composables/useMineralDetail'
+import type { AskResponse } from '@/types/mineral'
+
+const latestResult = ref<AskResponse | null>(null)
+const top3Cards = computed(() => latestResult.value?.knowledge_cards ?? [])
+
+const {
+  isOpen: detailOpen,
+  mineral: detailMineral,
+  loading: detailLoading,
+  error: detailError,
+  open: openDetail,
+  close: closeDetail,
+} = useMineralDetail()
 </script>
 
 <template>
   <AppLayout>
-    <div class="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-12">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-12">
       <header class="flex items-center gap-5 mb-8">
         <div class="hidden md:block flex-shrink-0"><CrystalMotif :size="96" /></div>
         <div>
@@ -20,7 +37,32 @@ import ChatPanel from '@/components/identify/ChatPanel.vue'
         </div>
       </header>
 
-      <ChatPanel />
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <ChatPanel @answer="latestResult = $event" @open-detail="openDetail" />
+
+        <aside class="mineral-card h-fit p-4 lg:sticky lg:top-24">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-display text-lg text-parchment">知识卡</h2>
+            <span class="text-[10px] font-mono tracking-wider-2 text-parchment-faint">TOP 3 · 矿物库</span>
+          </div>
+          <div v-if="top3Cards.length" class="space-y-2">
+            <KnowledgeCard
+              v-for="(card, index) in top3Cards" :key="card.name_en"
+              :mineral="card" :rank="index + 1"
+              @open="openDetail(card.name_en)"
+            />
+          </div>
+          <p v-else class="text-xs leading-relaxed text-parchment-faint">
+            回答后，这里会显示来自矿物库的前 3 张知识卡。
+          </p>
+        </aside>
+      </div>
     </div>
+
+    <MineralDetailDrawer
+      :open="detailOpen" :mineral="detailMineral"
+      :loading="detailLoading" :error="detailError"
+      @close="closeDetail"
+    />
   </AppLayout>
 </template>

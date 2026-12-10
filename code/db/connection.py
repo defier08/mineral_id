@@ -14,35 +14,32 @@ DB_NAME = "mineral_id"
 _client: MongoClient | None = None
 
 
+# 取得同步 MongoClient 单例。
+#
+# 返回:
+#     pymongo MongoClient，进程内复用；不负责关闭连接。
 def get_client() -> MongoClient:
-    """取得同步 MongoClient 单例。
-
-    返回:
-        pymongo MongoClient，进程内复用；不负责关闭连接。
-    """
     global _client
     if _client is None:
         _client = MongoClient(MONGO_URI)
     return _client
 
 
+# 取得同步数据库对象。
+#
+# 返回:
+#     `mineral_id` 对应的 pymongo Database。
 def get_db():
-    """取得同步数据库对象。
-
-    返回:
-        `mineral_id` 对应的 pymongo Database。
-    """
     return get_client()[DB_NAME]
 
 
+# 取得同步集合句柄。
+#
+# 参数:
+#     name: 集合名，默认 `minerals`；规则引擎只读这一个集合。
+# 返回:
+#     pymongo Collection，查询由调用方发起。
 def get_collection(name: str = "minerals"):
-    """取得同步集合句柄。
-
-    参数:
-        name: 集合名，默认 `minerals`；规则引擎只读这一个集合。
-    返回:
-        pymongo Collection，查询由调用方发起。
-    """
     return get_db()[name]
 
 
@@ -50,33 +47,30 @@ def get_collection(name: str = "minerals"):
 _async_client: AsyncIOMotorClient | None = None
 
 
+# 取得 Motor 异步客户端单例。
+#
+# 返回:
+#     AsyncIOMotorClient，供所有 async 服务复用。
 def get_async_client() -> AsyncIOMotorClient:
-    """取得 Motor 异步客户端单例。
-
-    返回:
-        AsyncIOMotorClient，供所有 async 服务复用。
-    """
     global _async_client
     if _async_client is None:
         _async_client = AsyncIOMotorClient(MONGO_URI)
     return _async_client
 
 
+# 取得异步数据库对象。
+#
+# 返回:
+#     `mineral_id` 对应的 motor Database。
 def get_async_db():
-    """取得异步数据库对象。
-
-    返回:
-        `mineral_id` 对应的 motor Database。
-    """
     return get_async_client()[DB_NAME]
 
 
+# 取得异步集合句柄。
+#
+# 参数:
+#     name: 集合名，默认 `minerals`；图鉴服务还会用 `mineral_images`。
+# 返回:
+#     motor Collection，支持 await 的 find / aggregate / distinct。
 def get_async_collection(name: str = "minerals"):
-    """取得异步集合句柄。
-
-    参数:
-        name: 集合名，默认 `minerals`；图鉴服务还会用 `mineral_images`。
-    返回:
-        motor Collection，支持 await 的 find / aggregate / distinct。
-    """
     return get_async_db()[name]

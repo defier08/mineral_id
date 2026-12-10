@@ -1,6 +1,6 @@
 @echo off
 REM 矿物问答 - 一键启动脚本
-REM 双击运行：检查依赖并启动后端(8000) + 前端(5173)
+REM 双击运行：检查依赖并启动后端(8001) + 前端(5600)
 
 setlocal
 set "ROOT=%~dp0"
@@ -61,19 +61,19 @@ if not exist "%FRONTEND_DIR%\node_modules" (
 )
 
 REM ---- 启动后端（用项目 .venv，勿用系统 python）----
-echo [启动] 后端  http://localhost:8000
-start "Mineral-ID Backend" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
+echo [启动] 后端  http://localhost:8001
+start "Mineral-ID Backend" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8001"
 
 timeout /t 3 /nobreak >nul
 
 REM ---- 启动前端 ----
-echo [启动] 前端  http://localhost:5173
-start "Mineral-ID Frontend" cmd /k "cd /d %FRONTEND_DIR% && npm run dev"
+echo [启动] 前端  http://localhost:5600
+start "Mineral-ID Frontend" cmd /k "cd /d %FRONTEND_DIR% && npm run dev -- --host 127.0.0.1"
 
 echo ============================================
 echo  启动完成
-echo   前端:   http://localhost:5173/
-echo   后端文档: http://localhost:8000/docs
+echo   前端:   http://localhost:5600/
+echo   后端文档: http://localhost:8001/docs
 echo   关闭对应窗口即可停止服务
 echo ============================================
 endlocal

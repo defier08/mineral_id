@@ -49,11 +49,18 @@ export interface Reference {
   hardness_max: number | null
 }
 
+/** 单张图片的识别结果。 */
+export interface ImagePrediction {
+  label: string
+  confidence: number
+}
+
 /** 本轮图片识别能力状态。 */
 export interface ImageStatus {
   attached: number
   available: boolean
   message: string
+  predictions?: ImagePrediction[]
 }
 
 /** 一次快速问答的完整结果。 */
@@ -66,6 +73,8 @@ export interface AskResponse {
   summary: string
   candidates: Candidate[]
   references: Reference[]
+  /** 来自矿物库的 Top-3 知识卡：对话框取第 1 张，侧边栏展示全部 3 张。 */
+  knowledge_cards: Reference[]
   images: ImageStatus
   spectrum_received: boolean
   response_time_ms: number

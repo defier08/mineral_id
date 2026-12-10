@@ -6,6 +6,7 @@
 // ============================================================
 import { computed } from 'vue'
 import type { Mineral } from '@/types/mineral'
+import { formatRange } from '@/utils/format'
 
 const props = defineProps<{
   mineral: Mineral
@@ -34,17 +35,10 @@ const classColors: Record<string, string> = {
  */
 const accentColor = computed(() => classColors[props.mineral.mineral_class] || '#9A968A')
 
-/**
- * 格式化硬度显示文本。
- * @returns 无值 → `—`，上下限相等 → 单个数字，否则 → `lo – hi`。
- */
-const hardnessRange = computed(() => {
-  const lo = props.mineral.hardness_min
-  const hi = props.mineral.hardness_max
-  if (lo == null && hi == null) return '—'
-  if (lo === hi) return `${lo}`
-  return `${lo} – ${hi}`
-})
+/** 硬度区间显示文本，规则统一由 formatRange 提供。 */
+const hardnessRange = computed(() =>
+  formatRange(props.mineral.hardness_min, props.mineral.hardness_max),
+)
 
 /**
  * 取最多 3 张示例图 URL。

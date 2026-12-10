@@ -19,7 +19,7 @@ code/
 │   │   └── minerals.py         图鉴与示例图
 │   └── services/
 │       ├── ask_service.py      问答编排（不调用 LLM）
-│       ├── chat_service.py     检索缓存、紧凑上下文、提示词
+│       ├── retrieval_service.py 矿物检索、参考摘要、紧凑上下文与提示词
 │       └── minerals_service.py 图鉴查询
 ├── engine/
 │   ├── identification.py       领域层：抽取 → 打分 → 模板结论
@@ -67,9 +67,12 @@ code/
 ## 5. 扩展点
 
 **图片**：前端可选图、粘贴、预览，随 `AskRequest.images` 发送 base64。
-`engine/image_recognition.py` 定义 `ImageRecognizer.predict()` 接口与
-`get_image_recognizer()` 注册点；接入自训练模型只需让该函数返回适配器实例，
-其余代码不改。未接入时 `recognize()` 明确返回 `available=False`，不伪造结果。
+`engine/image_recognition.py` 已接入实验15 自训练 Xception 8 分类模型（辉银矿/阳起石/
+金刚石/锡石/赤铁矿/磁铁矿/石英/黄玉，test 84.73%）：模型以独立 FastAPI 服务运行在
+`127.0.0.1:8010`（源码在 `D:\DH\projects\矿物智能体-图像\图片识别`），本模块只做 HTTP 适配，
+默认用 FastSAM 自动取框口径，结果写入 `AskResponse.images.predictions`。
+服务未启动时 `recognize()` 返回 `available=False` 并说明原因，不伪造结果。
+地址可用 `MINERAL_RECOGNIZER_URL` 覆盖，`MINERAL_RECOGNIZER_AUTO=0` 关闭自动取框。
 
 **光谱**：`SpectrumData` 类型契约（format / filename / wavelengths / intensities）
 已在两端定义，后端只接收、不解析、不参与匹配，也没有新增路由。
@@ -84,9 +87,9 @@ code/
 ```bash
 # MongoDB 监听 27017，矿物数据位于 mineral_id 库
 python -m venv .venv && .venv/Scripts/pip install -e .
-ollama pull qwen2.5:3b && ollama serve      # 仅按需解读需要
-uvicorn api.main:app --reload --port 8000
-cd mineral-id-ui && npm run dev            # http://localhost:5173
+ollama pull qwen3:14b && ollama serve       # 仅按需解读需要
+uvicorn api.main:app --host 127.0.0.1 --port 8001
+cd mineral-id-ui && npm run dev -- --host 127.0.0.1 --port 5600
 ```
 
 图鉴示例图需要指定数据交付包根目录：复制 `code/.env.example` 为 `code/.env.local`，
@@ -99,5 +102,6 @@ Windows 下可双击 `code/start.bat` 一键启动前后端，`stop.ps1` 按端�
 
 - 问答接口不暴露任何匹配参数：性质抽取、权重与返回条数都由服务端决定。
 - 输入边界交给 Pydantic 校验，非法值返回 422，不在业务层静默修正。
-- 函数注释写清参数与返回值语义，关键分支（缓存、抽取优先级、SSE 分帧、
-  快慢路径分离）单行说明，不做逐行翻译式注释。
+- 函数说明用 `#` 注释写在 `def` 上方（紧贴函数定义），不放在函数体内；
+  说明写清参数与返回值语义；关键分支（缓存、抽取优先级、SSE 分帧、
+  快慢路径分离）保留单行说明，不做逐行翻译式注释。

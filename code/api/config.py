@@ -12,15 +12,14 @@ from pathlib import Path
 ENV_NAME = "MINERAL_DELIVERY_ROOT"
 
 
+# 取得矿物数据交付包的根目录。
+#
+# 参数:
+#     无；从环境变量 `MINERAL_DELIVERY_ROOT` 读取。
+# 返回:
+#     已配置时返回展开后的 Path；未配置或值为空时返回 None。
+#     返回值不保证目录存在，由调用方在拼出具体文件后校验。
 def delivery_root() -> Path | None:
-    """取得矿物数据交付包的根目录。
-
-    参数:
-        无；从环境变量 `MINERAL_DELIVERY_ROOT` 读取。
-    返回:
-        已配置时返回展开后的 Path；未配置或值为空时返回 None。
-        返回值不保证目录存在，由调用方在拼出具体文件后校验。
-    """
     # 去掉批处理配置里可能带上的成对引号
     raw = os.environ.get(ENV_NAME, "").strip().strip('"').strip("'")
     if not raw:

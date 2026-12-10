@@ -72,12 +72,20 @@ class ReferenceOut(BaseModel):
     hardness_max: float | None = None
 
 
+class ImagePredictionOut(BaseModel):
+    """单张图片的识别结果。"""
+
+    label: str
+    confidence: float
+
+
 class ImageStatusOut(BaseModel):
     """本轮图片识别能力状态。"""
 
     attached: int
     available: bool
     message: str
+    predictions: list[ImagePredictionOut] = Field(default_factory=list)
 
 
 class AskResponse(BaseModel):
@@ -93,6 +101,8 @@ class AskResponse(BaseModel):
     summary: str
     candidates: list[CandidateOut] = Field(default_factory=list)
     references: list[ReferenceOut] = Field(default_factory=list)
+    # 来自矿物库的 Top-3 知识卡：对话框取第 1 张，侧边栏展示全部 3 张
+    knowledge_cards: list[ReferenceOut] = Field(default_factory=list)
     images: ImageStatusOut
     spectrum_received: bool = False
     response_time_ms: float = 0

@@ -74,30 +74,28 @@ HARDNESS_RE = re.compile(r"硬度\s*(?:约|大约|为|是|在|是)?\s*(\d+(?:\.\
 GRAVITY_RE = re.compile(r"比重\s*(?:约|大约|为|是)?\s*(\d+(?:\.\d+)?)")
 
 
+# 取词表里第一个命中的值。
+#
+# 参数:
+#     text: 已转小写的提问文本。
+#     terms: (触发词, 归一值) 的有序列表。
+# 返回:
+#     命中的值；一个都没命中时返回 None。
 def _first(text: str, terms: tuple[tuple[str, object], ...]):
-    """取词表里第一个命中的值。
-
-    参数:
-        text: 已转小写的提问文本。
-        terms: (触发词, 归一值) 的有序列表。
-    返回:
-        命中的值；一个都没命中时返回 None。
-    """
     for word, value in terms:
         if word in text:
             return value
     return None
 
 
+# 取词表里所有命中的值，按词表顺序去重。
+#
+# 参数:
+#     text: 已转小写的提问文本。
+#     terms: (触发词, 归一值) 的有序列表。
+# 返回:
+#     命中的值列表，可能为空。
 def _all(text: str, terms: tuple[tuple[str, str], ...]) -> list[str]:
-    """取词表里所有命中的值，按词表顺序去重。
-
-    参数:
-        text: 已转小写的提问文本。
-        terms: (触发词, 归一值) 的有序列表。
-    返回:
-        命中的值列表，可能为空。
-    """
     found: list[str] = []
     for word, value in terms:
         if word in text and value not in found:
@@ -105,15 +103,14 @@ def _all(text: str, terms: tuple[tuple[str, str], ...]) -> list[str]:
     return found
 
 
+# 把自由描述抽成 Observation 字段名 → 值 的字典。
+#
+# 参数:
+#     description: 用户提问或矿物外观描述，中英文均可。
+# 返回:
+#     只包含成功抽到的键，未提及的字段不出现。显式数字与区间优先于
+#     俗称推断（例如「硬度 7」不会被「能划动玻璃」覆盖）。
 def extract_properties(description: str) -> dict:
-    """把自由描述抽成 Observation 字段名 → 值 的字典。
-
-    参数:
-        description: 用户提问或矿物外观描述，中英文均可。
-    返回:
-        只包含成功抽到的键，未提及的字段不出现。显式数字与区间优先于
-        俗称推断（例如「硬度 7」不会被「能划动玻璃」覆盖）。
-    """
     text = description.strip().lower()
     if not text:
         return {}

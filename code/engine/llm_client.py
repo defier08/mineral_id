@@ -10,35 +10,35 @@ import urllib.error
 from typing import Iterator
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
-DEFAULT_MODEL = "qwen2.5:3b"
+DEFAULT_MODEL = "qwen3:14b"
 
 # -1（整数）= 永不卸载：本地单用户场景，避免闲置后第一次提问重新加载模型（实测约 9 秒）。
 # 必须传整数：Ollama 会拒绝字符串 "-1"（HTTP 400）。
 KEEP_ALIVE = -1
 NUM_CTX = 2048
-DEFAULT_MAX_TOKENS = 200
+DEFAULT_MAX_TOKENS = 400
 
 
+# 构造流式请求体。
+#
+# 参数:
+#     messages: 完整对话，首位应为精简后的 system 提示词。
+#     model: Ollama 模型名。
+#     temperature: 采样温度，0.3 兼顾稳定与自然。
+#     max_tokens: 生成上限，直接决定长回复的收尾速度。
+# 返回:
+#     UTF-8 编码的 JSON 字节串。
 def _build_body(
     messages: list[dict],
     model: str = DEFAULT_MODEL,
     temperature: float = 0.3,
     max_tokens: int = DEFAULT_MAX_TOKENS,
 ) -> bytes:
-    """构造流式请求体。
-
-    参数:
-        messages: 完整对话，首位应为精简后的 system 提示词。
-        model: Ollama 模型名。
-        temperature: 采样温度，0.3 兼顾稳定与自然。
-        max_tokens: 生成上限，直接决定长回复的收尾速度。
-    返回:
-        UTF-8 编码的 JSON 字节串。
-    """
     return json.dumps({
         "model": model,
         "messages": messages,
         "stream": True,
+        "think": False,
         "keep_alive": KEEP_ALIVE,
         "options": {
             "temperature": temperature,
@@ -48,6 +48,18 @@ def _build_body(
     }).encode("utf-8")
 
 
+# 流式提问，逐 token 产出回复。
+#
+# 参数:
+#     messages: 完整对话列表，需自行在首位放 system 消息。
+#     model: Ollama 模型名。
+#     temperature: 采样温度。
+#     max_tokens: 生成上限，默认 400 token。
+#     timeout: 连接超时秒数；输出受限后无需放宽到数分钟。
+# 返回:
+#     产出文本片段的迭代器；遇到 `done: true` 帧结束，坏帧直接跳过。
+# 抛出:
+#     ConnectionError：连不上 Ollama（在首次迭代时抛出）。
 def stream_chat(
     messages: list[dict],
     model: str = DEFAULT_MODEL,
@@ -55,19 +67,6 @@ def stream_chat(
     max_tokens: int = DEFAULT_MAX_TOKENS,
     timeout: int = 90,
 ) -> Iterator[str]:
-    """流式提问，逐 token 产出回复。
-
-    参数:
-        messages: 完整对话列表，需自行在首位放 system 消息。
-        model: Ollama 模型名。
-        temperature: 采样温度。
-        max_tokens: 生成上限，默认 200 token。
-        timeout: 连接超时秒数；输出受限后无需放宽到数分钟。
-    返回:
-        产出文本片段的迭代器；遇到 `done: true` 帧结束，坏帧直接跳过。
-    抛出:
-        ConnectionError：连不上 Ollama（在首次迭代时抛出）。
-    """
     body = _build_body(messages, model=model, temperature=temperature, max_tokens=max_tokens)
 
     req = urllib.request.Request(

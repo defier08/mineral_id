@@ -2,8 +2,10 @@
 /** 结构化回答卡 — 候选矿物、命中依据、资料摘要与按需解读 */
 import { computed } from 'vue'
 import { marked } from 'marked'
-import { Activity, ImageOff, Loader2, Sparkles, Square } from 'lucide-vue-next'
+import { Activity, ImageOff, Loader2, ScanEye, Sparkles, Square } from 'lucide-vue-next'
 import type { AskResponse } from '@/types/mineral'
+import { displayValue, formatRange } from '@/utils/format'
+import KnowledgeCard from './KnowledgeCard.vue'
 
 /**
  * @param result 一次快速问答的完整结果。
@@ -16,13 +18,13 @@ const props = defineProps<{
   explaining?: boolean
 }>()
 
-/** explain 触发白话解读；stop 中断正在进行的解读。 */
-const emit = defineEmits<{ explain: []; stop: [] }>()
+/** explain 触发白话解读；stop 中断；openDetail 打开知识卡详情。 */
+const emit = defineEmits<{ explain: []; stop: []; openDetail: [nameEn: string] }>()
 
 // breaks: true 让单个换行也渲染成 <br>，更贴近口语分行
 marked.setOptions({ gfm: true, breaks: true })
 
-const FIELD_LABELS: Record<string, string> = {
+const PROPERTY_LABELS: Record<string, string> = {
   hardness: '硬度', hardness_range: '硬度区间', streak: '条痕', luster: '光泽',
   specific_gravity: '比重', crystal_system: '晶系', color: '颜色',
   crystal_habit: '晶习', transparency: '透明度', key_identifiers: '鉴定特征',
@@ -35,7 +37,7 @@ const FIELD_LABELS: Record<string, string> = {
  * @returns 中文标签；映射表里没有时返回原字段名。
  */
 function fieldLabel(field: string): string {
-  return FIELD_LABELS[field] ?? field
+  return PROPERTY_LABELS[field] ?? field
 }
 
 /**
@@ -45,18 +47,6 @@ function fieldLabel(field: string): string {
  */
 function percent(score: number): string {
   return (score * 100).toFixed(1)
-}
-
-/**
- * 格式化硬度区间。
- * @param lo 下限，可为 null。
- * @param hi 上限，可为 null。
- * @returns `—` / 单个数字 / `lo – hi`。
- */
-function hardness(lo: number | null, hi: number | null): string {
-  if (lo == null && hi == null) return '—'
-  if (lo === hi) return `${lo}`
-  return `${lo} – ${hi}`
 }
 
 /**
@@ -79,6 +69,12 @@ const extractedText = computed(() =>
 <template>
   <div class="space-y-3">
     <p class="text-sm leading-relaxed text-parchment">{{ props.result.summary }}</p>
+
+    <!-- 对话框里的 Top-1 数据库矿物知识卡 -->
+    <div v-if="props.result.knowledge_cards.length" class="space-y-1.5">
+      <p class="text-[10px] font-mono tracking-wider-2 text-parchment-faint">知识卡 · TOP 1 · 矿物库</p>
+      <KnowledgeCard :mineral="props.result.knowledge_cards[0]" :rank="1" highlight @open="emit('openDetail', $event)" />
+    </div>
 
     <!-- 规则匹配候选 -->
     <ol v-if="props.result.candidates.length" class="space-y-2">
@@ -113,15 +109,20 @@ const extractedText = computed(() =>
           <span class="ml-auto text-xs font-mono text-chalcopyrite">{{ item.formula }}</span>
         </div>
         <p class="mt-1.5 text-xs text-parchment-dim">
-          硬度 {{ hardness(item.hardness_min, item.hardness_max) }} · 条痕 {{ item.streak || '—' }} ·
-          光泽 {{ item.luster || '—' }} · 晶系 {{ item.crystal_system || '—' }}
+          硬度 {{ formatRange(item.hardness_min, item.hardness_max) }} · 条痕 {{ displayValue(item.streak) }} ·
+          光泽 {{ displayValue(item.luster) }} · 晶系 {{ displayValue(item.crystal_system) }}
         </p>
       </div>
     </div>
 
-    <!-- 附件状态：图片占位与光谱契约都如实展示，不伪造识别结果 -->
-    <p v-if="props.result.images.attached" class="flex items-center gap-1.5 text-xs text-parchment-faint">
-      <ImageOff class="w-3.5 h-3.5" />
+    <!-- 附件状态：识别服务在线时展示模型结论，离线时如实说明，不伪造 -->
+    <p
+      v-if="props.result.images.attached"
+      class="flex items-center gap-1.5 text-xs"
+      :class="props.result.images.available ? 'text-chalcopyrite' : 'text-parchment-faint'"
+    >
+      <ScanEye v-if="props.result.images.available" class="w-3.5 h-3.5" />
+      <ImageOff v-else class="w-3.5 h-3.5" />
       已附加 {{ props.result.images.attached }} 张图片 · {{ props.result.images.message }}
     </p>
     <p v-if="props.result.spectrum_received" class="flex items-center gap-1.5 text-xs text-parchment-faint">

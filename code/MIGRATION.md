@@ -95,7 +95,7 @@ cd code
 python -m venv .venv
 .venv\Scripts\pip install -e .
 cd mineral-id-ui && npm install
-ollama pull qwen2.5:3b
+ollama pull qwen3:14b
 cd .. && start.bat
 ```
 
@@ -121,7 +121,7 @@ cd .. && start.bat
 
 - 新电脑 7 项验收全部通过，并稳定使用一段时间
 - 交付包与数据库导出另有一份独立备份
-- 先停本机 8000 / 5173 前后端服务；MongoDB 数据目录在
+- 先停本机 8001 / 5600 前后端服务；MongoDB 数据目录在
   `C:\Program Files\MongoDB\Server\8.3\data`，运行中不要删 WiredTiger 文件
 - 清理顺序：可重建的 `.venv` / `node_modules` → `code/` → 84.4 GB `data/`
 - Ollama 模型在 `C:\Users\<用户>\.ollama\models`，不在项目目录内，需单独处理

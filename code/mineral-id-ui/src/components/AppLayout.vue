@@ -2,7 +2,7 @@
 /** 全局布局 — 顶部导航、移动端底部导航、主体插槽与莫氏硬度页脚 */
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { BookOpen, Compass } from 'lucide-vue-next'
+import { Compass } from 'lucide-vue-next'
 import CrystalIcon from './CrystalIcon.vue'
 
 const route = useRoute()
@@ -13,7 +13,6 @@ const currentPath = computed(() => route.path)
 const navItems = [
   { path: '/', label: '矿物问答', short: '问答', icon: Compass },
   { path: '/atlas', label: '矿物图鉴', short: '图鉴', icon: CrystalIcon },
-  { path: '/about', label: '关于', short: '关于', icon: BookOpen },
 ]
 
 /** 页脚莫氏硬度 1-10 标尺，color 与各类矿物的强调色保持一致。 */
@@ -86,7 +85,7 @@ const mohsScale = [
       </div>
     </footer>
 
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-3 bg-ink-900/95 backdrop-blur-md border-t border-parchment/10" aria-label="移动端导航">
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-2 bg-ink-900/95 backdrop-blur-md border-t border-parchment/10" aria-label="移动端导航">
       <RouterLink
         v-for="item in navItems" :key="item.path" :to="item.path"
         class="flex flex-col items-center gap-1 py-2.5 text-[11px] transition-colors"

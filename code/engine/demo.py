@@ -8,18 +8,18 @@
 """
 
 import argparse
+from engine.mineral_repository import load_minerals
 from engine.physical_filter import PhysicalFilter, Observation
 
 
+# 逐项提示用户输入物理性质。
+#
+# 参数:
+#     无；所有输入来自 stdin，直接回车表示该项未观测。
+# 返回:
+#     Observation。硬度与比重解析失败时打印提示并置为 None，不中断流程；
+#     颜色与晶习按逗号切成列表。
 def interactive() -> Observation:
-    """逐项提示用户输入物理性质。
-
-    参数:
-        无；所有输入来自 stdin，直接回车表示该项未观测。
-    返回:
-        Observation。硬度与比重解析失败时打印提示并置为 None，不中断流程；
-        颜色与晶习按逗号切成列表。
-    """
     print("=" * 56)
     print("  规则通道 — 物理性质匹配 Demo")
     print("  直接回车跳过未知项")
@@ -68,15 +68,14 @@ def interactive() -> Observation:
     )
 
 
+# 从命令行参数构造观测对象，跳过交互输入。
+#
+# 参数:
+#     args: 已解析的命令行参数，使用 hardness / streak / luster / color /
+#         habit / crystal_system / specific_gravity 等字段。
+# 返回:
+#     Observation；逗号分隔的 color 与 habit 会切成列表。
 def quick(args: argparse.Namespace) -> Observation:
-    """从命令行参数构造观测对象，跳过交互输入。
-
-    参数:
-        args: 已解析的命令行参数，使用 hardness / streak / luster / color /
-            habit / crystal_system / specific_gravity 等字段。
-    返回:
-        Observation；逗号分隔的 color 与 habit 会切成列表。
-    """
     color = [c.strip() for c in args.color.split(",") if c.strip()] if args.color else None
     habit = [h.strip() for h in args.habit.split(",") if h.strip()] if args.habit else None
 
@@ -91,15 +90,14 @@ def quick(args: argparse.Namespace) -> Observation:
     )
 
 
+# 把候选列表打印成命令行表格。
+#
+# 参数:
+#     results: MatchResult 列表，按得分降序。
+#     obs: 保留参数，当前版本未使用。
+# 返回:
+#     None；直接输出到 stdout。Top-1 领先第 2 名超过 0.2 分时额外提示高置信。
 def print_results(results: list, obs: Observation | None = None) -> None:
-    """把候选列表打印成命令行表格。
-
-    参数:
-        results: MatchResult 列表，按得分降序。
-        obs: 保留参数，当前版本未使用。
-    返回:
-        None；直接输出到 stdout。Top-1 领先第 2 名超过 0.2 分时额外提示高置信。
-    """
     if not results:
         print("  (无匹配结果)")
         return
@@ -122,33 +120,31 @@ def print_results(results: list, obs: Observation | None = None) -> None:
         print(f"  [提示] Top-1 ({results[0].name_zh}) 领先第2名 {results[0].score - results[1].score:.2f} 分，置信度较高")
 
 
+# 运行物理性质模式（纯规则匹配，不需要 Ollama）。
+#
+# 参数:
+#     args: 命令行参数；--quick 走参数构造，否则进入交互输入。
+# 返回:
+#     MatchResult 列表；结果已由 print_results 打印。
 def run_physical(args: argparse.Namespace) -> list:
-    """运行物理性质模式（纯规则匹配，不需要 Ollama）。
-
-    参数:
-        args: 命令行参数；--quick 走参数构造，否则进入交互输入。
-    返回:
-        MatchResult 列表；结果已由 print_results 打印。
-    """
     if args.quick:
         obs = quick(args)
     else:
         obs = interactive()
 
-    f = PhysicalFilter()
+    f = PhysicalFilter(load_minerals())
     results = f.match(obs, top_k=args.top_k)
     print_results(results)
     return results
 
 
+# 运行自然语言模式（本地性质抽取 + 规则匹配，不调用 LLM）。
+#
+# 参数:
+#     args: 命令行参数，使用 --desc 与 --top-k；未给 --desc 时读取 stdin。
+# 返回:
+#     MatchResult 列表；用户未输入描述时返回 None。
 def run_nl(args: argparse.Namespace) -> list | None:
-    """运行自然语言模式（本地性质抽取 + 规则匹配，不调用 LLM）。
-
-    参数:
-        args: 命令行参数，使用 --desc 与 --top-k；未给 --desc 时读取 stdin。
-    返回:
-        MatchResult 列表；用户未输入描述时返回 None。
-    """
     from engine.identification import answer
 
     if args.desc:
@@ -180,14 +176,13 @@ def run_nl(args: argparse.Namespace) -> list | None:
     return result.results
 
 
+# 解析命令行参数并分派到对应模式。
+#
+# 参数:
+#     无；参数从 sys.argv 读取。
+# 返回:
+#     None。--nl 走自然语言模式，其余走物理性质模式。
 def main() -> None:
-    """解析命令行参数并分派到对应模式。
-
-    参数:
-        无；参数从 sys.argv 读取。
-    返回:
-        None。--nl 走自然语言模式，其余走物理性质模式。
-    """
     parser = argparse.ArgumentParser(description="规则通道 — 物理性质矿物匹配")
     parser.add_argument("--nl", action="store_true", help="自然语言模式（用中文描述石头，本地抽取 + 规则匹配）")
     parser.add_argument("--desc", help="自然语言描述（配合 --nl 使用，跳过交互输入）")

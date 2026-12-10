@@ -76,9 +76,6 @@ function parseSse(raw: string): SseEvent | null {
 }
 
 export const api = {
-  /** 健康检查。@returns `{ status: 'ok', service: 'mineral-id-api' }`。 */
-  health: () => request<{ status: string }>('/health'),
-
   /**
    * 一次快速问答：本地规则匹配，不调用 LLM。
    * @param req 一句提问与可选图片/光谱附件。
@@ -116,7 +113,7 @@ export const api = {
         const decoder = new TextDecoder('utf-8')
         let buffer = ''
 
-        while (true) {
+        for (;;) {
           const { value, done } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
