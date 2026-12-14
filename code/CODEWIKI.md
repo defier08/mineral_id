@@ -36,7 +36,8 @@ code/
 │   ├── identification.py       抽取 → 打分 → 模板结论
 │   ├── property_extractor.py   本地性质抽取（词表 + 正则，零模型）
 │   ├── physical_filter.py      加权规则打分
-│   └── retrieval.py            矿物检索、参考摘要、紧凑上下文与提示词
+│   ├── retrieval.py            矿物检索、参考摘要、紧凑上下文与提示词
+│   └── spectrum_parser.py      光谱文本解析：格式、单位、异常点与质量告警
 ├── infra/                      基础设施层：所有 I/O 集中在此
 │   ├── mongo.py                MongoDB 同步/异步单例
 │   ├── mineral_repository.py   矿物文档读取与进程内缓存
@@ -91,6 +92,11 @@ code/
 图片 base64 不做持久化。
 附件先交给 `recognize_image`，只把标签与置信度交给模型，工具流水不保存 base64。
 模型可以继续检索矿物库；回顾与闲聊不携带工具 schema，避免模型忽略对话历史。
+
+光谱文件由 `parse_spectrum_file` 处理：自动识别逗号/制表符/分号/空格分隔，
+跳过注释与表头，把百分比反射率换算成小数、微米波长换算成纳米，
+剔除越界点并按波长重排，返回点数、波段范围、反射率统计和质量告警。
+完整曲线缓存在进程内（保留最近 8 条），只返回 `series_id`，避免上千个点挤占上下文。
 
 ## 4. 分层与依赖方向
 

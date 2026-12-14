@@ -43,13 +43,16 @@ MINERAL_SKILL = SkillSpec(
 2. 用户描述硬度、条痕、光泽等性质时，调用 match_mineral_properties 获取候选；
 3. 需要查物性或交叉核对时，调用 search_mineral 或 get_mineral_detail；
 4. 只有比较两条反射率曲线时才调用 compare_spectrum，它不判定矿物种类；
-5. 结论必须谨慎：低置信或候选接近时明确说明不确定，不要强行定论。""",
+5. 结论必须谨慎：低置信或候选接近时明确说明不确定，不要强行定论；
+6. 用户提供光谱文件内容时，先调用 parse_spectrum_file 确认波长与反射率可用，
+   再依据返回的 warnings 说明数据质量，不要跳过检查直接下结论。""",
     allowed_tools=[
         "recognize_image",
         "match_mineral_properties",
         "search_mineral",
         "get_mineral_detail",
         "compare_spectrum",
+        "parse_spectrum_file",
     ],
     validator=_validate_tool_result,
 )

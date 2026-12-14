@@ -48,6 +48,18 @@ class GetMineralDetailArgs(BaseModel):
     name_en: str = Field(..., min_length=1, max_length=80)
 
 
+class ParseSpectrumArgs(BaseModel):
+    """光谱文本解析入参；text 是文件全文，不是路径。"""
+
+    text: str = Field(
+        ...,
+        min_length=1,
+        max_length=2_000_000,
+        description="光谱文件的完整文本内容，支持逗号、制表符、分号或空格分隔",
+    )
+    max_points: int = Field(20000, ge=8, le=200000)
+
+
 class CompareSpectrumArgs(BaseModel):
     """两条反射率曲线比对入参。"""
 

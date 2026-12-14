@@ -8,6 +8,7 @@ from agent.tools.schemas import (
     CompareSpectrumArgs,
     GetMineralDetailArgs,
     MatchPropertiesArgs,
+    ParseSpectrumArgs,
     RecognizeImageArgs,
     SearchMineralArgs,
 )
@@ -47,6 +48,12 @@ def build_registry() -> ToolRegistry:
         impl.compare_spectrum,
         CompareSpectrumArgs,
         "计算两条反射率曲线的皮尔逊相关系数，不判定矿物种类",
+    ))
+    registry.register(ToolDef(
+        "parse_spectrum_file",
+        impl.parse_spectrum_file,
+        ParseSpectrumArgs,
+        "解析光谱文件文本，检查波长与反射率是否可用，返回摘要",
     ))
     return registry
 

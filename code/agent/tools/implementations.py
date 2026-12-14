@@ -2,11 +2,19 @@
 
 import base64
 import binascii
+from collections import OrderedDict
 
 from engine.retrieval import search_minerals, to_reference
 from engine.identification import answer
+from engine.spectrum_parser import parse_spectrum
 from infra.image_recognition import recognize
 from infra.mineral_repository import load_minerals
+
+# 已解析序列的进程内缓存：series_id -> (反射率, 波长或 None)。
+# 完整序列动辄上千点，不放进工具返回值，避免把模型上下文挤爆；
+# 只保留最近若干条，避免长时间运行后无限增长。
+_SERIES: OrderedDict[str, tuple[list[float], list[float] | None]] = OrderedDict()
+_SERIES_KEEP = 8
 
 
 # 调用现有图片识别 HTTP 适配器。
@@ -69,6 +77,55 @@ def get_mineral_detail(name_en: str) -> dict:
         "key_identifiers", "visual_features",
     )
     return {field: doc.get(field) for field in fields if doc.get(field) not in (None, "", [])}
+
+
+# 解析光谱文本，返回摘要并把完整曲线放进进程内缓存。
+#
+# 参数:
+#     text: 光谱文件全文；工具层不读文件，内容由调用方读入。
+#     max_points: 允许的最大采样点数，超过直接报错，不静默截断。
+# 返回:
+#     成功时含 points、wavelength、reflectance、warnings 与 series_id；
+#     数据不可用时返回 error，与其他工具的错误形式保持一致；
+#     完整反射率序列不进返回值，改用 series_id 引用，避免挤占模型上下文。
+def parse_spectrum_file(text: str, max_points: int = 20000) -> dict:
+    result = parse_spectrum(text, max_points=max_points)
+    if not result.get("ok"):
+        return {
+            "error": result.get("error", "光谱解析失败"),
+            "warnings": result.get("warnings", []),
+        }
+    result.pop("ok", None)
+
+    series = result.pop("series", [])
+    wavelength_series = result.pop("wavelength_series", None)
+    series_id = result["series_id"]
+
+    _SERIES[series_id] = (series, wavelength_series)
+    _SERIES.move_to_end(series_id)
+    while len(_SERIES) > _SERIES_KEEP:
+        _SERIES.popitem(last=False)
+
+    result["series_cached"] = True
+    result["note"] = (
+        f"完整曲线已缓存为 {series_id}，共 {len(series)} 点；"
+        "后续比较可直接引用该编号"
+    )
+    return result
+
+
+# 按编号取回已缓存的完整曲线；供后续比较工具使用。
+#
+# 参数:
+#     series_id: parse_spectrum_file 返回的编号。
+# 返回:
+#     (反射率序列, 波长序列或 None)；编号不存在时返回 (None, None)。
+def get_cached_series(series_id: str) -> tuple[list[float] | None, list[float] | None]:
+    hit = _SERIES.get(series_id)
+    if hit is None:
+        return None, None
+    _SERIES.move_to_end(series_id)
+    return hit
 
 
 # 计算两条反射率曲线的皮尔逊相关系数；不判定矿物种类。
