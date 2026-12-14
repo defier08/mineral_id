@@ -116,10 +116,12 @@ class ExplainRequest(BaseModel):
 
 
 class AgentChatRequest(BaseModel):
-    """ReAct 智能体对话请求：一句自然语言，工具调用由模型自行决定。"""
+    """ReAct 智能体对话请求：当前提问与之前的对话，工具调用由模型自行决定。"""
 
-    query: str = Field(min_length=1, max_length=2000)  # 用户提问
+    query: str = Field(min_length=1, max_length=2000)  # 当前提问
     user_id: str = Field(default="default", max_length=64)  # 预留的多用户标识
+    # 之前的对话，按时间正序；不传时模型只能看到当前这一句提问
+    history: list[ChatMessage] = Field(default_factory=list, max_length=10)
 
 
 class AgentToolStep(BaseModel):

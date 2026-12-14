@@ -1,6 +1,7 @@
 """通用 ReAct 循环：模型决定动作，代码负责白名单、校验和状态追踪。"""
 
 import json
+import re
 from typing import Any
 
 from infra.llm_client import chat
@@ -35,20 +36,51 @@ def _tool_message(content: dict[str, Any], call_id: Any) -> dict[str, Any]:
     return message
 
 
+# 判断当前提问是否需要矿物工具；对话回顾和普通闲聊不需要。
+#
+# 参数:
+#     query: 当前用户提问。
+# 返回:
+#     明确涉及矿物鉴定、图片或光谱时返回 True。
+def _needs_tools(query: str) -> bool:
+    return bool(re.search(
+        r"矿物|矿石|岩石|石英|方解石|硬度|条痕|光泽|晶系|比重|密度|颜色|"
+        r"图片|照片|识别|鉴定|光谱|反射率|mineral|quartz|calcite|spectrum",
+        query,
+        re.IGNORECASE,
+    ))
+
+
 # 执行一轮 ReAct 会话，返回答案与可审计的流水。
+#
+# 参数:
+#     history: 之前的对话，按时间正序，不含本轮提问；
+#         放在规则说明之后、本轮提问之前，模型才能理解“我刚才问过什么”。
 def run_agent(
     query: str,
     skill: SkillSpec,
     registry: ToolRegistry,
     user_id: str = "default",
     max_loop: int = 5,
+    history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     state = AgentState(user_query=query, user_id=user_id, skill_name=skill.name)
     state.messages = [
         {"role": "system", "content": skill.system_prompt},
+        # 只保留 user/assistant 两个角色，工具消息和空内容不进历史
+        *[
+            {"role": item["role"], "content": str(item.get("content", ""))}
+            for item in (history or [])
+            if item.get("role") in {"user", "assistant"} and str(item.get("content", "")).strip()
+        ],
         {"role": "user", "content": query},
     ]
-    tool_schemas = registry.to_llm_schema(skill.allowed_tools)
+    # 无关闲聊或回顾本次对话不需要工具。实测 qwen3:14b 同时收到五个工具
+    # schema 时会偶尔忽略历史，误答“无法查看之前的对话”；这类问题直接对话。
+    if _needs_tools(query):
+        tool_schemas = registry.to_llm_schema(skill.allowed_tools)
+    else:
+        tool_schemas = []
 
     for step in range(max_loop):
         response = chat(state.messages, tools=tool_schemas)

@@ -94,10 +94,12 @@ export interface ExplainRequest {
   history?: ChatMessage[]
 }
 
-/** 智能体对话请求：只传一句提问，调用哪些工具由模型自行决定。 */
+/** 智能体对话请求：当前提问加上之前的对话，调用哪些工具由模型自行决定。 */
 export interface AgentChatRequest {
   query: string
   user_id?: string
+  /** 本轮之前的对话，按时间正序；不传时模型只能看到当前这一句提问。 */
+  history?: ChatMessage[]
 }
 
 /** 智能体的一次工具调用记录，用于向用户展示它查了什么。 */

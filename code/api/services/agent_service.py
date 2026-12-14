@@ -59,6 +59,6 @@ def get_registry() -> ToolRegistry:
     return _registry
 
 
-def agent_chat(query: str, user_id: str = "default") -> dict:
-    """运行一次 ReAct 会话。"""
-    return run_agent(query, MINERAL_SKILL, get_registry(), user_id=user_id)
+def agent_chat(query: str, user_id: str = "default", history: list[dict] | None = None) -> dict:
+    """运行一次 ReAct 会话；history 是之前的对话，按时间正序。"""
+    return run_agent(query, MINERAL_SKILL, get_registry(), user_id=user_id, history=history)

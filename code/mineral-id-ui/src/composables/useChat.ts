@@ -132,8 +132,18 @@ export function useChat() {
 
     try {
       if (mode.value === 'agent') {
+        // 带上本轮之前的对话，模型才能理解“我刚才问过什么”“列个列表”这类指代；
+        // 快速模式的结果在 result.summary 里，取它作为那一轮的助手回答
+        const history: ChatMessage[] = entries.value
+          .slice(0, index)
+          .filter((item) => item.content || item.result?.summary)
+          .slice(-6)
+          .map((item) => ({
+            role: item.role,
+            content: item.role === 'assistant' ? (item.result?.summary ?? item.content) : item.content,
+          }))
         agentAbort = new AbortController()
-        entries.value[index].agent = await api.agentChat({ query: question }, agentAbort.signal)
+        entries.value[index].agent = await api.agentChat({ query: question, history }, agentAbort.signal)
       } else {
         entries.value[index].result = await api.ask({ question, images })
       }
