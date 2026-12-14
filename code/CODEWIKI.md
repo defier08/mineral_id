@@ -105,6 +105,27 @@ code/
 顺带修正 `proustite` 的中文名：原来写成「浓红银矿」，那是 `pyrargyrite` 的别名，
 标准名是「淡红银矿」（硫砷银矿），旧名保留在 `aliases` 便于检索。
 
+物性字段全部中文化，出口统一在 `_normalize` 里做：
+
+- **颜色**：`color_typical` 有 54 种取值（`lead-gray`、`pale brass-yellow`、
+  `green tarnish` 这类复合与锖色写法）。`COLORS` 表同时给中文名和十六进制色值，
+  `label_colors` / `color_hexes` 各转一遍，输出 `color_typical`（中文）与
+  `color_swatches`（与之一一对应的 hex）。此前卡片色点把 `background` 写死成
+  `currentColor`，所有矿物都是同一个灰点。
+- **晶习 / 解理 / 断口**：`HABITS`(23)、`CLEAVAGES`(35)、`FRACTURES`(10) 三张整值表。
+  解理带米勒指数与交角（`perfect {001}/{010} ~90°`），必须整值翻译，逐词拼会把
+  晶面符号读错。全库扫描确认 0 条漏译。
+- **亚类**：`subclass` 原先混装三种东西——与大类重复的分类名、英文矿物种属
+  （`argentite group`）、中文亚类（`碱式碳酸盐`）。`scripts/clean_subclass.py` 按
+  「与大类显示名相同就删除，其余落成中文」清洗，删除冗余 70 条、转中文 10 条；
+  另有 8 条把结构信息全压在 subclass（class 只写 `silicate`）的，把结构提升进大类、
+  subclass 清空，于是「硅酸盐」这个只剩 4 条的筛选项消失，粒度与其余条目对齐。
+  成分细分（铜硫化物、碱式碳酸盐）保留在 subclass，只把大类换成英文规范值。
+  `label_subclass` 在出口再做一次兜底：与本条大类相同就返回空串，
+  详情页不会出现「硅酸盐 · 硅酸盐」。
+- **化学式**：`eudialyte` 原来是截断的 `Na₁₅Ca₆Fe₃Zr₃SiO₁₉...`，补全为
+  `Na₁₅Ca₆Fe₃Zr₃Si₂₅O₇₃(OH)₃`；`amber` 的 `C₁₀H₁₆O (fossil resin)` 去掉英文注释。
+
 智能体链路是第三条可选通道，把同样的能力交给模型自主编排：
 
 ```

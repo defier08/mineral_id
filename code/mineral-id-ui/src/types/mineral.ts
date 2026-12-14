@@ -149,6 +149,8 @@ export interface Mineral {
   crystal_system?: string | null
   crystal_habit: string[]
   color_typical: string[]
+  /** 与 color_typical 一一对应的十六进制色值，用于色点渲染。 */
+  color_swatches: string[]
   color_varieties: string[]
   transparency: string[]
   reaction_to_hcl?: string | null

@@ -131,10 +131,10 @@ const samples = computed(() => (props.mineral.sample_images || []).slice(0, 3))
         <div v-if="mineral.color_typical.length > 0" class="flex items-center gap-1.5">
           <span class="text-[9px] tracking-wider-2 uppercase text-parchment-faint mr-1">色</span>
           <span
-            v-for="c in mineral.color_typical.slice(0, 5)"
-            :key="c"
+            v-for="(c, i) in mineral.color_typical.slice(0, 5)"
+            :key="c + i"
             class="inline-block w-2.5 h-2.5 rounded-full border border-parchment/20"
-            :style="{ background: 'currentColor', color: 'var(--parchment-dim)' }"
+            :style="{ background: mineral.color_swatches?.[i] || '#9A968A' }"
             :title="c"
           />
         </div>

@@ -182,7 +182,17 @@ watch(() => props.mineral?.name_en, () => { preview.value = null })
                 <div v-if="props.mineral.color_typical.length > 0">
                   <h3 class="text-[10px] tracking-wider-2 uppercase text-chalcopyrite mb-2">典型颜色</h3>
                   <div class="flex flex-wrap gap-1.5">
-                    <span v-for="c in props.mineral.color_typical" :key="c" class="text-[11px] font-mono px-1.5 py-0.5 bg-parchment/5 text-parchment-dim border border-parchment/10 rounded-sm">{{ c }}</span>
+                    <span
+                      v-for="(c, i) in props.mineral.color_typical"
+                      :key="c + i"
+                      class="inline-flex items-center gap-1.5 text-[11px] font-mono px-1.5 py-0.5 bg-parchment/5 text-parchment-dim border border-parchment/10 rounded-sm"
+                    >
+                      <i
+                        class="inline-block w-2 h-2 rounded-full border border-parchment/20"
+                        :style="{ background: props.mineral.color_swatches?.[i] || '#9A968A' }"
+                      />
+                      {{ c }}
+                    </span>
                   </div>
                 </div>
                 <div v-if="props.mineral.color_varieties.length > 0">

@@ -186,6 +186,8 @@ class MineralOut(BaseModel):
     crystal_system: str | None = None
     crystal_habit: list[str] = Field(default_factory=list)
     color_typical: list[str] = Field(default_factory=list)
+    # 与 color_typical 一一对应的十六进制色值，前端色点直接取用
+    color_swatches: list[str] = Field(default_factory=list)
     color_varieties: list[str] = Field(default_factory=list)
     transparency: list[str] = Field(default_factory=list)
     reaction_to_hcl: str | None = None

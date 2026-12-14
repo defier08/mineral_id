@@ -6,8 +6,10 @@ from typing import Optional, get_origin
 from infra.mongo import get_async_collection
 
 from engine.mineral_labels import (
-    crystal_system_variants, label_crystal_system, label_luster,
-    label_mineral_class, label_streak, mineral_class_variants, unique_labels,
+    color_hexes, crystal_system_variants, label_cleavage, label_colors,
+    label_crystal_system, label_fracture, label_habits, label_luster,
+    label_mineral_class, label_streak, label_subclass,
+    mineral_class_variants, unique_labels,
 )
 
 from api.schemas import MineralImagesResponse, MineralListResponse, MineralOut
@@ -52,6 +54,17 @@ def _normalize(doc: dict) -> dict:
     out["mineral_class"] = label_mineral_class(out.get("mineral_class"))
     out["streak"] = label_streak(out.get("streak"))
     out["luster"] = label_luster(out.get("luster"))
+    # 晶习、解理、断口同样是英文原文，一并转中文，详情页不再中英混排
+    out["crystal_habit"] = label_habits(out.get("crystal_habit"))
+    out["cleavage"] = label_cleavage(out.get("cleavage"))
+    out["fracture"] = label_fracture(out.get("fracture"))
+    # 亚类与大类重复时置空，避免详情页出现「硅酸盐 · 硅酸盐」
+    out["subclass"] = label_subclass(out.get("subclass"), out.get("mineral_class")) or None
+    # 颜色：中文名给人看，十六进制色值给色点用，两者顺序必须一致，
+    # 所以先按原始值算 swatches，再整体替换成中文
+    out["color_swatches"] = color_hexes(out.get("color_typical"))
+    out["color_typical"] = label_colors(out.get("color_typical"))
+    out["color_varieties"] = label_colors(out.get("color_varieties"))
     return out
 
 
