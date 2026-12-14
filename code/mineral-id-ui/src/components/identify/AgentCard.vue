@@ -1,7 +1,10 @@
 <script setup lang="ts">
-/** 智能体回答卡 — 模型的文字结论、调用过的工具、反思提醒与结束状态 */
-import { computed } from 'vue'
-import { AlertTriangle, Bot } from 'lucide-vue-next'
+/** 智能体回答卡 — 模型的文字结论、执行链路、反思提醒与结束状态 */
+import { computed, markRaw, ref } from 'vue'
+import {
+  AlertTriangle, BookOpen, Bot, ChevronDown, FileText, GitCompare, Image,
+  ListFilter, ScanLine, Search,
+} from 'lucide-vue-next'
 import KnowledgeCard from './KnowledgeCard.vue'
 import type { AgentChatResponse } from '@/types/mineral'
 import { renderMarkdown } from '@/utils/markdown'
@@ -15,14 +18,90 @@ const emit = defineEmits<{ openDetail: [nameEn: string] }>()
 /** 本轮查到的矿物里取第一张作为对话框知识卡；旧记录可能没有该字段。 */
 const topCard = computed(() => props.result.minerals?.[0] ?? null)
 
-/** 后端工具名到中文名称的映射，用于向用户说明智能体查了什么。 */
-const TOOL_LABELS: Record<string, string> = {
-  recognize_image: '图片识别',
-  match_mineral_properties: '性质匹配',
-  search_mineral: '资料检索',
-  get_mineral_detail: '矿物详情',
-  compare_spectrum: '光谱比对',
+/** 工具名到中文动作的映射，链路里每一行都以它开头。 */
+const TOOL_VERBS: Record<string, string> = {
+  recognize_image: '识别图片',
+  match_mineral_properties: '按性质匹配候选矿物',
+  search_mineral: '检索矿物库',
+  get_mineral_detail: '读取矿物详情',
+  compare_spectrum: '比对反射率曲线',
+  parse_spectrum_file: '解析光谱文件',
 }
+
+/** 每个工具对应的步骤图标；组件对象要 markRaw，避免被响应式代理后告警。 */
+const TOOL_ICONS: Record<string, unknown> = {
+  recognize_image: markRaw(Image),
+  match_mineral_properties: markRaw(ListFilter),
+  search_mineral: markRaw(Search),
+  get_mineral_detail: markRaw(BookOpen),
+  compare_spectrum: markRaw(GitCompare),
+  parse_spectrum_file: markRaw(FileText),
+}
+
+/** 执行链路默认展开；过程长时用户可自行收起。 */
+const expanded = ref(true)
+
+/** 参数过长会撑破卡片，截断后保留可辨识的开头。 */
+function truncate(text: string, max = 32): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/**
+ * 从入参里挑最有信息量的字段，说明这一步到底查了什么。
+ * @param tool 工具名。
+ * @param args 模型实际传入的参数。
+ * @returns 参数摘要；没有可用参数时返回空串，链路只显示动作。
+ */
+function describeArgs(tool: string, args: Record<string, unknown>): string {
+  const pick = (key: string) => {
+    const value = args?.[key]
+    return typeof value === 'string' ? value.trim() : ''
+  }
+  switch (tool) {
+    case 'match_mineral_properties':
+      return truncate(pick('question'))
+    case 'search_mineral':
+      return truncate(pick('query'))
+    case 'get_mineral_detail':
+      return truncate(pick('name_en'))
+    case 'recognize_image':
+      return pick('image_id')
+    case 'parse_spectrum_file': {
+      const path = pick('file_path')
+      return path ? path.split(/[\\/]/).pop() ?? '' : ''
+    }
+    case 'compare_spectrum': {
+      const a = Array.isArray(args?.spectrum_a) ? args.spectrum_a.length : 0
+      const b = Array.isArray(args?.spectrum_b) ? args.spectrum_b.length : 0
+      return a && b ? `${a} 点 vs ${b} 点` : ''
+    }
+    default:
+      return ''
+  }
+}
+
+/** 执行链路：每一步的动作、参数摘要、图标与成败。 */
+const steps = computed(() => {
+  // 本轮查到的矿物带中文名，能对上就把链路里的英文名换成中文；
+  // 旧记录可能没有 tool_history / minerals 字段，按空数组处理
+  const zhByName = new Map(
+    (props.result.minerals ?? []).map((item) => [item.name_en, item.name_zh]),
+  )
+
+  return (props.result.tool_history ?? []).map((item, index) => {
+    const verb = TOOL_VERBS[item.tool] ?? item.tool
+    let detail = describeArgs(item.tool, item.args ?? {})
+    if (item.tool === 'get_mineral_detail' && detail) {
+      detail = zhByName.get(detail) ?? detail
+    }
+    return {
+      key: `${item.trace_id}-${item.step}-${item.tool}-${index}`,
+      icon: TOOL_ICONS[item.tool] ?? markRaw(ScanLine),
+      text: detail ? `${verb}：${detail}` : verb,
+      ok: item.ok,
+    }
+  })
+})
 
 /** 结束状态到中文说明的映射。 */
 const STATUS_LABELS: Record<string, string> = {
@@ -30,15 +109,6 @@ const STATUS_LABELS: Record<string, string> = {
   max_loop: '达到轮次上限，未能得出结论',
   need_confirm: '有操作等待确认',
 }
-
-/** 工具调用记录，附上中文名与列表内唯一的 key。 */
-const steps = computed(() =>
-  props.result.tool_history.map((item, index) => ({
-    ...item,
-    label: TOOL_LABELS[item.tool] ?? item.tool,
-    key: `${item.trace_id}-${item.step}-${item.tool}-${index}`,
-  })),
-)
 
 const statusLabel = computed(() => STATUS_LABELS[props.result.status] ?? props.result.status)
 </script>
@@ -59,18 +129,36 @@ const statusLabel = computed(() => STATUS_LABELS[props.result.status] ?? props.r
       <KnowledgeCard :mineral="topCard" :rank="1" highlight @open="emit('openDetail', $event)" />
     </div>
 
-    <!-- 调用过的工具：让用户看到结论是基于哪些查询得出的 -->
-    <div v-if="steps.length" class="space-y-1.5">
-      <p class="text-[10px] font-mono tracking-wider-2 text-parchment-faint">调用过的工具</p>
-      <div class="flex flex-wrap gap-1.5">
-        <span
+    <!-- 执行链路：模型每一步查了什么，按发生的顺序竖排展开 -->
+    <div v-if="steps.length" class="border-t border-parchment/10 pt-3">
+      <button
+        type="button"
+        class="flex items-center gap-1.5 text-[10px] font-mono tracking-wider-2 text-parchment-faint hover:text-parchment-dim transition-colors"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <span>执行链路 · {{ steps.length }} 步</span>
+        <ChevronDown
+          class="w-3 h-3 transition-transform"
+          :class="expanded ? '' : '-rotate-90'"
+        />
+      </button>
+
+      <ul v-if="expanded" class="mt-2 space-y-1.5 border-l border-parchment/10 pl-3">
+        <li
           v-for="item in steps" :key="item.key"
-          class="text-[10px] font-mono px-2 py-0.5 rounded-sm border"
-          :class="item.ok
-            ? 'border-parchment/12 text-parchment-dim'
-            : 'border-hematite/40 text-hematite'"
-        >第 {{ item.step + 1 }} 轮 · {{ item.label }}{{ item.ok ? '' : '（失败）' }}</span>
-      </div>
+          class="flex items-start gap-2 text-[11px] leading-snug"
+          :class="item.ok ? 'text-parchment-dim' : 'text-hematite'"
+        >
+          <component
+            :is="item.icon"
+            class="w-3.5 h-3.5 flex-shrink-0 mt-0.5"
+            :class="item.ok ? 'text-parchment-faint' : 'text-hematite'"
+          />
+          <span class="break-all">{{ item.text }}</span>
+          <span v-if="!item.ok" class="text-[10px] font-mono flex-shrink-0">失败</span>
+        </li>
+      </ul>
     </div>
 
     <!-- 结果校验的提醒与执行中的错误 -->
