@@ -2,11 +2,18 @@
 /** 智能体回答卡 — 模型的文字结论、调用过的工具、反思提醒与结束状态 */
 import { computed } from 'vue'
 import { AlertTriangle, Bot } from 'lucide-vue-next'
+import KnowledgeCard from './KnowledgeCard.vue'
 import type { AgentChatResponse } from '@/types/mineral'
 import { renderMarkdown } from '@/utils/markdown'
 
 /** @param result 一次智能体对话的完整结果。 */
 const props = defineProps<{ result: AgentChatResponse }>()
+
+/** 点击知识卡只向上抛英文名，详情由页面统一加载。 */
+const emit = defineEmits<{ openDetail: [nameEn: string] }>()
+
+/** 本轮查到的矿物里取第一张作为对话框知识卡；旧记录可能没有该字段。 */
+const topCard = computed(() => props.result.minerals?.[0] ?? null)
 
 /** 后端工具名到中文名称的映射，用于向用户说明智能体查了什么。 */
 const TOOL_LABELS: Record<string, string> = {
@@ -45,6 +52,12 @@ const statusLabel = computed(() => STATUS_LABELS[props.result.status] ?? props.r
       v-html="renderMarkdown(props.result.answer)"
     />
     <p v-else class="text-sm text-parchment-dim">智能体没有给出文字结论。</p>
+
+    <!-- 本轮工具实际查到的矿物，取第一张：数据来自矿物库，不是模型复述 -->
+    <div v-if="topCard" class="space-y-1.5">
+      <p class="text-[10px] font-mono tracking-wider-2 text-parchment-faint">知识卡 · TOP 1 · 矿物库</p>
+      <KnowledgeCard :mineral="topCard" :rank="1" highlight @open="emit('openDetail', $event)" />
+    </div>
 
     <!-- 调用过的工具：让用户看到结论是基于哪些查询得出的 -->
     <div v-if="steps.length" class="space-y-1.5">

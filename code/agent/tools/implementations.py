@@ -10,7 +10,7 @@ from engine.spectrum_parser import parse_spectrum
 from infra.image_recognition import recognize
 from infra.mineral_repository import load_minerals
 
-from .context import session_images
+from .context import remember_minerals, session_images
 
 # 已解析序列的进程内缓存：series_id -> (反射率, 波长或 None)。
 # 完整序列动辄上千点，不放进工具返回值，避免把模型上下文挤爆；
@@ -79,6 +79,8 @@ def search_mineral(query: str, top_k: int = 3) -> dict:
                 "需要的话再结合矿物学常识补充说明并标注为非库内数据。"
             ),
         }
+    # 命中即记账：前端知识卡只展示真查到的矿物，不做二次检索
+    remember_minerals(items)
     return {"items": items, "total": len(items), "result": "ok"}
 
 
@@ -120,6 +122,8 @@ def get_mineral_detail(name_en: str) -> dict:
         "specific_gravity_min", "specific_gravity_max", "description_zh",
         "key_identifiers", "visual_features",
     )
+    # 按英文名精确命中，记一条；与 search_mineral 的结果按 name_en 去重
+    remember_minerals([to_reference(doc)])
     return {field: doc.get(field) for field in fields if doc.get(field) not in (None, "", [])}
 
 

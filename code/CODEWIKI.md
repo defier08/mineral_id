@@ -99,6 +99,12 @@ code/
 此前用正则预判意图（命中“矿物/硬度”才给工具）是给本地 qwen3:14b 打的补丁，
 实测两边都不再需要，且正则会把“解理是什么”这类没列举到的问法挡在工具之外。
 
+智能体实际查到的矿物会记进 `agent/tools/context.py` 的 `session_minerals`：
+`search_mineral` 与 `get_mineral_detail` 命中时各记一笔，按英文名去重、最多 3 条，
+随 `AgentChatResponse.minerals` 返回。对话框取第 1 张、侧边栏取全部 3 张，
+和快速模式的 `knowledge_cards` 共用同一个 `KnowledgeCard` 组件。
+这里不靠模型在答案里复述矿物名——它会漏报，也会写错拼写。
+
 光谱文件由 `parse_spectrum_file` 处理：自动识别逗号/制表符/分号/空格分隔，
 跳过注释与表头，把百分比反射率换算成小数、微米波长换算成纳米，
 剔除越界点并按波长重排，返回点数、波段范围、反射率统计和质量告警。

@@ -7,7 +7,7 @@ from infra.llm_client import chat
 
 from .skill import SkillSpec
 from .state import AgentState
-from .tools.context import session_images
+from .tools.context import session_images, session_minerals
 from .tools.dispatcher import dispatch_tool
 from .tools.registry import ToolRegistry
 
@@ -37,6 +37,9 @@ def _tool_message(content: dict[str, Any], call_id: Any) -> dict[str, Any]:
 
 
 # 把会话状态整理成统一返回结构，三种出口共用。
+#
+# minerals 取自本轮查到的矿物，供前端渲染知识卡：由工具记账得到，
+# 不依赖模型在答案里复述名字，避免漏报或写错拼写。
 def _result(state: AgentState, status: str, answer: str, **extra: Any) -> dict[str, Any]:
     return {
         "status": status,
@@ -46,6 +49,7 @@ def _result(state: AgentState, status: str, answer: str, **extra: Any) -> dict[s
         "tool_history": state.tool_history,
         "errors": state.errors,
         "reflect_notes": state.reflect_notes,
+        "minerals": list(session_minerals.get()),
         **extra,
     }
 
@@ -158,7 +162,10 @@ def run_agent(
     ]
 
     token = session_images.set(image_store)
+    # 显式置空：上一轮的命中矿物不能混进这一轮的知识卡
+    mineral_token = session_minerals.set([])
     try:
         return _run_loop(state, skill, registry, max_loop)
     finally:
+        session_minerals.reset(mineral_token)
         session_images.reset(token)

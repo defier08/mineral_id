@@ -149,6 +149,7 @@ class AgentChatResponse(BaseModel):
     tool_history: list[AgentToolStep] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     reflect_notes: list[str] = Field(default_factory=list)
+    minerals: list[ReferenceOut] = Field(default_factory=list)
     pending_tool: str | None = None
     pending_args: dict = Field(default_factory=dict)
 

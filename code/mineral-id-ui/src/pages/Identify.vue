@@ -1,16 +1,15 @@
 <script setup lang="ts">
 /** 矿物问答 — 对话框 + 侧边栏 Top-3 知识卡 */
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import CrystalMotif from '@/components/CrystalMotif.vue'
 import MineralDetailDrawer from '@/components/MineralDetailDrawer.vue'
 import ChatPanel from '@/components/identify/ChatPanel.vue'
 import KnowledgeCard from '@/components/identify/KnowledgeCard.vue'
 import { useMineralDetail } from '@/composables/useMineralDetail'
-import type { AskResponse } from '@/types/mineral'
+import type { Reference } from '@/types/mineral'
 
-const latestResult = ref<AskResponse | null>(null)
-const top3Cards = computed(() => latestResult.value?.knowledge_cards ?? [])
+const top3Cards = ref<Reference[]>([])
 
 const {
   isOpen: detailOpen,
@@ -38,7 +37,7 @@ const {
       </header>
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <ChatPanel @answer="latestResult = $event" @open-detail="openDetail" />
+        <ChatPanel @cards="top3Cards = $event" @open-detail="openDetail" />
 
         <aside class="mineral-card h-fit p-4 lg:sticky lg:top-24">
           <div class="flex items-center justify-between gap-2 mb-3">

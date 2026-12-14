@@ -5,7 +5,7 @@ import { AlertTriangle, Eraser, ImagePlus, Send, Sparkles, Square, X } from 'luc
 import AgentCard from './AgentCard.vue'
 import AnswerCard from './AnswerCard.vue'
 import { SUGGESTIONS, useChat } from '@/composables/useChat'
-import type { AskResponse } from '@/types/mineral'
+import type { Reference } from '@/types/mineral'
 
 const {
   entries, input, attachments, sending, error, scrollRef, mode,
@@ -21,18 +21,22 @@ const MODES = [
 const fileInput = ref<HTMLInputElement | null>(null)
 const hasAsked = computed(() => entries.value.some((entry) => entry.role === 'user'))
 
-/** 把最新一条回答结果抛给父组件，供侧边栏的 Top-3 知识卡使用。 */
+/** 把最新一条回答的知识卡抛给父组件，供侧边栏 Top-3 展示。 */
 const emit = defineEmits<{
-  answer: [result: AskResponse | null]
+  cards: [cards: Reference[]]
   openDetail: [nameEn: string]
 }>()
-const latestResult = computed(() => {
+
+/** 最近一条带卡片的回答：旧记录没有 minerals 字段，往前找而不是留空。 */
+const latestCards = computed<Reference[]>(() => {
   for (let i = entries.value.length - 1; i >= 0; i -= 1) {
-    if (entries.value[i].result) return entries.value[i].result ?? null
+    const entry = entries.value[i]
+    const cards = entry.result?.knowledge_cards ?? entry.agent?.minerals ?? []
+    if (cards.length) return cards
   }
-  return null
+  return []
 })
-watch(latestResult, (result) => emit('answer', result), { immediate: true })
+watch(latestCards, (cards) => emit('cards', cards), { immediate: true })
 
 /**
  * 处理文件选择。
@@ -139,7 +143,10 @@ function onKeydown(event: KeyboardEvent): void {
             </div>
           </template>
           <template v-else>
-            <AgentCard v-if="entry.agent" :result="entry.agent" />
+            <AgentCard
+              v-if="entry.agent" :result="entry.agent"
+              @open-detail="emit('openDetail', $event)"
+            />
             <AnswerCard
               v-else-if="entry.result" :result="entry.result"
               :explanation="entry.explanation" :explaining="entry.explaining"

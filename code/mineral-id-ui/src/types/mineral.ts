@@ -125,6 +125,8 @@ export interface AgentChatResponse {
   errors: string[]
   /** 结果校验给出的提醒，如置信度偏低、候选接近。 */
   reflect_notes: string[]
+  /** 本轮工具查到的矿物：对话框取第 1 张，侧边栏展示全部 3 张。 */
+  minerals: Reference[]
   pending_tool?: string | null
   pending_args?: Record<string, unknown>
 }
