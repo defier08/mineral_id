@@ -166,6 +166,10 @@ export interface Mineral {
   image_count: number
   /** 最多 3 个 `/api/mineral-image/...` URL，不含磁盘绝对路径。 */
   sample_images: string[]
+  /** 是否为变种：物性继承母体，名称与图片独立，卡片上要标明母体。 */
+  is_variety?: boolean
+  /** 变种所属母体的英文名，非变种为 null。 */
+  variety_of?: string | null
 }
 
 /** 某个矿物的图片分页：total 是该矿物的图片总数，images 是当前一批的 URL。 */

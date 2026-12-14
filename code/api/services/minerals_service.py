@@ -40,6 +40,8 @@ def _normalize(doc: dict) -> dict:
                 v = ""
             elif field.annotation is int:
                 v = 0
+            elif field.annotation is bool:
+                v = False
             elif get_origin(field.annotation) is list:
                 v = []
             # 其余 Optional 字段保持 None
@@ -97,25 +99,34 @@ async def _get_image_stats() -> dict[str, dict]:
 
 # 生成大小写不敏感的精确匹配条件。
 #
-# 库里的分类值大小写不统一（`tectosilicate (K-feldspar)` 带大写 K），
-# 用 $in 精确匹配会漏掉，所以折成正则字面量；锚定首尾避免前缀误命中。
-# 注意必须传编译好的 pattern，`{"$regex": ...}` 文档放进 $in 会被 Mongo 拒绝
-# （cannot nest $ under $in）。
-def _exact(value: str) -> re.Pattern:
-    return re.compile(f"^{re.escape(value)}$", re.IGNORECASE)
+# 读取图鉴的全部条目：矿物本体 + 单独成卡的变种。
+#
+# 两个集合的文档结构一致（变种把母体物性复制了一份），因此可以合并后统一筛选。
+# 变种不写进 minerals 集合，是为了不污染规则匹配与关键词检索——
+# 那条链路读的是 minerals 缓存，变种进去会让同物性的条目重复命中、排名失真。
+# 返回:
+#     两组文档合并后的列表，顺序未保证。
+async def _load_atlas_docs() -> list[dict]:
+    docs = [doc async for doc in get_async_collection("minerals").find({}, PROJECTION)]
+    docs.extend([
+        doc async for doc in get_async_collection("varieties").find({}, PROJECTION)
+    ])
+    return docs
 
 
-# 分页查询矿物列表并附带图片统计。
+# 分页查询图鉴条目并附带图片统计。
 #
 # 参数:
-#     crystal_system / mineral_class: 精确筛选，None 表示不限制。
+#     crystal_system / mineral_class: 中文标签筛选，None 表示不限制。
 #     q: 名称关键词，转义后做大小写不敏感的中英文模糊匹配。
 #     limit / offset: 分页参数，由路由层的 Query 约束范围。
-#     min_image_count: 传入时才做图片数量过滤；因为图片数不在 minerals
-#         集合里，需要先取全量名字再回查，开销较大。
+#     min_image_count: 传入时才做图片数量过滤（0 表示只排除零图条目）。
 # 返回:
 #     MineralListResponse；total 是过滤后的总数，items 是当前页条目，
 #     每条附带 image_count 与最多 3 个示例图 URL。
+#
+# 筛选放在内存里做：合并两个集合后无法用单条 Mongo 查询表达，
+# 而图鉴总量仅 90 条，全量取出再筛的代价可以接受，逻辑也比分阶段拼接更直观。
 async def list_minerals(
     crystal_system: Optional[str] = None,
     mineral_class: Optional[str] = None,
@@ -124,54 +135,41 @@ async def list_minerals(
     offset: int = 0,
     min_image_count: Optional[int] = None,
 ) -> MineralListResponse:
-    query: dict = {}
-    # 前端传的是中文标签，库里两种写法都有，展开成 $in 才不会漏
-    systems = crystal_system_variants(crystal_system)
-    if systems:
-        query["crystal_system"] = {"$in": [_exact(item) for item in systems]}
-    classes = mineral_class_variants(mineral_class)
-    if classes:
-        query["mineral_class"] = {"$in": [_exact(item) for item in classes]}
-    if q:
-        # 转义用户输入，避免 `.*` 等被当作正则执行
-        safe_q = re.escape(q)
-        query["$or"] = [
-            {"name_zh": {"$regex": safe_q, "$options": "i"}},
-            {"name_en": {"$regex": safe_q, "$options": "i"}},
-        ]
-
     image_stats = await _get_image_stats() if min_image_count is not None else {}
 
-    coll = get_async_collection("minerals")
-    if min_image_count is not None:
-        # 两阶段查询：先按图片数筛出合格的英文名，再用 $in 走分页
-        all_docs = await coll.find(query, {"name_en": 1, "_id": 0}).to_list(length=None)
-        valid_names = [
-            d["name_en"] for d in all_docs
-            if image_stats.get(d["name_en"], {}).get("count", 0) >= min_image_count
-        ]
-        if not valid_names:
-            return MineralListResponse(total=0, items=[])
-        query["name_en"] = {"$in": valid_names}
-        total = len(valid_names)
-        # 不排序时 Mongo 的返回顺序不稳定，换筛选条件后卡片会乱跳
-        cursor = coll.find(query, PROJECTION).sort("name_en", 1).skip(offset).limit(limit)
-        docs = await cursor.to_list(length=limit)
-    else:
-        total = await coll.count_documents(query)
-        cursor = coll.find(query, PROJECTION).sort("name_en", 1).skip(offset).limit(limit)
-        docs = await cursor.to_list(length=limit)
+    # 前端传的是中文标签，库里两种写法都有；统一折成中文再比，两种写法都能命中
+    systems = {label_crystal_system(item) for item in crystal_system_variants(crystal_system)}
+    classes = {label_mineral_class(item) for item in mineral_class_variants(mineral_class)}
+    pattern = re.compile(re.escape(q), re.IGNORECASE) if q else None
 
-    items = []
-    for d in docs:
-        normed = _normalize(d)
+    rows: list[dict] = []
+    for doc in await _load_atlas_docs():
+        if systems and label_crystal_system(doc.get("crystal_system")) not in systems:
+            continue
+        if classes and label_mineral_class(doc.get("mineral_class")) not in classes:
+            continue
+        if pattern and not (
+            pattern.search(str(doc.get("name_zh") or ""))
+            or pattern.search(str(doc.get("name_en") or ""))
+        ):
+            continue
+
+        normed = _normalize(doc)
         name_en = normed.get("name_en", "")
         stats = image_stats.get(name_en, {}) if image_stats else {}
         normed["image_count"] = stats.get("count", 0)
         normed["sample_images"] = stats.get("samples", [])
-        items.append(MineralOut(**normed))
+        if min_image_count is not None and normed["image_count"] < min_image_count:
+            continue
+        rows.append(normed)
 
-    return MineralListResponse(total=total, items=items)
+    # 不排序时返回顺序不稳定，换筛选条件后卡片会乱跳
+    rows.sort(key=lambda item: str(item.get("name_en", "")))
+    page = rows[offset : offset + limit]
+    return MineralListResponse(
+        total=len(rows),
+        items=[MineralOut(**item) for item in page],
+    )
 
 
 # 分页返回某个矿物的全部图片 URL。
@@ -208,16 +206,19 @@ async def list_mineral_images(
     )
 
 
-# 按英文名精确查询矿物详情。
+# 按英文名精确查询条目详情，变种与矿物本体共用这套逻辑。
 #
 # 参数:
-#     name_en: 矿物英文名，精确匹配。
+#     name_en: 英文名，精确匹配；先查 minerals，未命中再查 varieties。
 # 返回:
 #     MineralOut；image_count 与最多 3 个示例图 URL 一并返回，
-#     知识卡详情靠这 3 张图展示；查无此矿物时返回 None，由路由层转成 404。
+#     知识卡详情靠这 3 张图展示；查无此条目时返回 None，由路由层转成 404。
 async def get_mineral(name_en: str) -> Optional[MineralOut]:
-    coll = get_async_collection("minerals")
-    doc = await coll.find_one({"name_en": name_en}, PROJECTION)
+    doc = await get_async_collection("minerals").find_one({"name_en": name_en}, PROJECTION)
+    if not doc:
+        doc = await get_async_collection("varieties").find_one(
+            {"name_en": name_en}, PROJECTION
+        )
     if not doc:
         return None
 
@@ -245,9 +246,14 @@ async def get_mineral(name_en: str) -> Optional[MineralOut]:
 #     原始值先映射成中文再去重排序：库里 `monoclinic` 与 `单斜晶系` 是同一项，
 #     下拉框里只能出现一次，否则用户选哪一个都会漏掉另一半数据。
 async def list_options() -> dict:
-    coll = get_async_collection("minerals")
-    crystal_systems = await coll.distinct("crystal_system")
-    mineral_classes = await coll.distinct("mineral_class")
+    # 变种继承母体的晶系与大类，理论上不会带来新选项；
+    # 仍一并取回，将来某个变种自填物性时下拉框不会漏项。
+    crystal_systems: list = []
+    mineral_classes: list = []
+    for name in ("minerals", "varieties"):
+        coll = get_async_collection(name)
+        crystal_systems.extend(await coll.distinct("crystal_system"))
+        mineral_classes.extend(await coll.distinct("mineral_class"))
     return {
         "crystal_systems": unique_labels(crystal_systems, "crystal_system"),
         "mineral_classes": unique_labels(mineral_classes, "mineral_class"),

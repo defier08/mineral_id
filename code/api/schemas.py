@@ -201,6 +201,9 @@ class MineralOut(BaseModel):
     tags: list[str] = Field(default_factory=list)
     image_count: int = 0
     sample_images: list[str] = Field(default_factory=list)
+    # 变种单独成卡：物性继承母体，但名称与图片独立，卡片上要标明母体
+    is_variety: bool = False
+    variety_of: str | None = None
 
 
 class MineralListResponse(BaseModel):

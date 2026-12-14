@@ -95,7 +95,17 @@ const samples = computed(() => (props.mineral.sample_images || []).slice(0, 3))
           {{ mineral.mineral_class }}
         </span>
       </div>
-      <p class="font-mono text-xs text-parchment-dim mb-3">{{ mineral.name_en }}</p>
+      <div class="flex items-baseline justify-between gap-2 mb-3">
+        <p class="font-mono text-xs text-parchment-dim">{{ mineral.name_en }}</p>
+        <!-- 变种单独成卡：物性继承母体，用徽章注明来源，避免被当成独立矿物种 -->
+        <span
+          v-if="mineral.is_variety"
+          class="text-[9px] tracking-wider-2 px-1.5 py-0.5 rounded-sm text-chalcopyrite/80 border border-chalcopyrite/30 whitespace-nowrap shrink-0"
+          :title="mineral.variety_of ? `${mineral.variety_of} 的变种` : '矿物族或系列成员'"
+        >
+          变种
+        </span>
+      </div>
 
       <!-- 化学式 -->
       <p class="font-mono text-sm text-chalcopyrite/80 mb-4">{{ mineral.formula }}</p>
