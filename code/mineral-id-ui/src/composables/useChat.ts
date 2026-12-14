@@ -1,5 +1,5 @@
 // 对话状态 — 单一对话框：提问、图片附件、结构化结果与按需解读
-import { nextTick, onUnmounted, ref } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { api } from '@/lib/api'
 import type { AgentChatResponse, AskResponse, ChatMessage, ImageAttachment } from '@/types/mineral'
 
@@ -32,6 +32,46 @@ export const SUGGESTIONS = [
 
 const MAX_IMAGES = 5
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const STORAGE_KEY = 'mineral-chat-v1'
+const MAX_SAVED_ENTRIES = 50
+
+/**
+ * 读取浏览器中保存的对话；图片 base64 不持久化，避免超过 localStorage 容量。
+ * @returns 可恢复的对话与问答模式；没有记录或数据损坏时返回空会话。
+ */
+function loadSession(): { entries: ChatEntry[]; mode: ChatMode } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    const entries = Array.isArray(saved.entries)
+      ? saved.entries.filter((item): item is ChatEntry =>
+          item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+      : []
+    return { entries, mode: saved.mode === 'agent' ? 'agent' : 'fast' }
+  } catch {
+    return { entries: [], mode: 'fast' }
+  }
+}
+
+/**
+ * 保存最近 50 条文字对话与结果；去掉图片数据和请求中的临时状态。
+ * @param entries 当前完整对话。
+ * @param mode 当前问答模式。
+ * @returns 无返回值；浏览器禁用存储或空间不足时不影响聊天。
+ */
+function saveSession(entries: ChatEntry[], mode: ChatMode): void {
+  const records = entries.slice(-MAX_SAVED_ENTRIES).map((item) => ({
+    role: item.role,
+    content: item.content,
+    result: item.result,
+    agent: item.agent,
+    explanation: item.explanation,
+  }))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: records, mode }))
+  } catch {
+    // 存储不可用时保留内存会话，不阻断问答
+  }
+}
 
 /**
  * 把 File 读成 data URL，供本地预览与后端 base64 传输共用。
@@ -54,13 +94,18 @@ function readAsDataUrl(file: File): Promise<string> {
  *          clear 六个操作。组件卸载时自动中断仍在进行的解读。
  */
 export function useChat() {
-  const entries = ref<ChatEntry[]>([])
+  const saved = loadSession()
+  const entries = ref<ChatEntry[]>(saved.entries)
   const input = ref('')
   const attachments = ref<PendingImage[]>([])
   const sending = ref(false)
   const error = ref<string | null>(null)
   const scrollRef = ref<HTMLElement | null>(null)
-  const mode = ref<ChatMode>('fast')
+  const mode = ref<ChatMode>(saved.mode)
+
+  // 页面切换或刷新后恢复文字会话；图片附件只在当前页面预览，不写本地存储
+  watch(entries, (value) => saveSession(value, mode.value), { deep: true })
+  watch(mode, (value) => saveSession(entries.value, value))
 
   // 中断函数不需要触发视图更新，因此不用 ref
   let abort: (() => void) | null = null
@@ -222,6 +267,11 @@ export function useChat() {
     input.value = ''
     attachments.value = []
     error.value = null
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // 存储不可用时内存会话已经清空
+    }
   }
 
   onUnmounted(() => {
