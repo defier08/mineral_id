@@ -1,6 +1,6 @@
 // ============================================================
 // Vue Router 路由配置
-// 两个主页面：矿物问答(/) / 矿物图鉴(/atlas)；/about 旧路径重定向到首页
+// 两个主页面：矿物问答(/) / 矿物图鉴(/atlas)
 // 使用 HTML5 History 模式，无 hash 后缀
 // ============================================================
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
@@ -18,15 +18,10 @@ const routes: RouteRecordRaw[] = [
     path: '/workbench',        // 历史书签兼容，避免旧版路径 404
     redirect: '/',
   },
-
   {
     path: '/atlas',
     name: 'atlas',
     component: Atlas,           // 矿物图鉴：浏览/筛选/搜索
-  },
-  {
-    path: '/about',             // 已移除关于页，保留重定向以免历史链接 404
-    redirect: '/',
   },
 ]
 

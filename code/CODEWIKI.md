@@ -16,11 +16,22 @@ code/
 │   ├── schemas.py              请求/响应模型（含图片与光谱类型契约）
 │   ├── routers/
 │   │   ├── ask.py              POST /api/ask、POST /api/explain
+│   │   ├── agent.py            POST /api/agent/chat（ReAct 智能体）
 │   │   └── minerals.py         图鉴与示例图
 │   └── services/
 │       ├── ask_service.py      问答编排（不调用 LLM）
+│       ├── agent_service.py    装配工具表并运行 Agent 内核
 │       ├── retrieval_service.py 矿物检索、参考摘要、紧凑上下文与提示词
 │       └── minerals_service.py 图鉴查询
+├── agent/                      通用 ReAct 内核（与业务路由解耦）
+│   ├── loop.py                 模型决策 → 白名单校验 → 工具执行 → 反思
+│   ├── skill.py                SkillSpec：system_prompt + 工具白名单 + 结果校验
+│   ├── state.py                单次会话状态与 trace_id
+│   └── tools/
+│       ├── registry.py         进程内工具表，按白名单导出 schema
+│       ├── schemas.py          每个工具的 pydantic 入参模型
+│       ├── implementations.py  5 个原子工具，复用 engine 与检索
+│       └── dispatcher.py       结构校验 → 执行 → 统一异常包装
 ├── engine/
 │   ├── identification.py       领域层：抽取 → 打分 → 模板结论
 │   ├── property_extractor.py   本地性质抽取（词表 + 正则，零模型）
@@ -31,7 +42,7 @@ code/
 ├── db/connection.py            MongoDB 同步/异步单例
 └── mineral-id-ui/               Vue 3 前端
     └── src/
-        ├── pages/               Identify(问答) / Atlas(图鉴) / About
+        ├── pages/               Identify(问答) / Atlas(图鉴)
         ├── components/identify/ ChatPanel + AnswerCard
         ├── components/          AppLayout、MineralCard 等通用组件
         ├── composables/         useChat / useMinerals
@@ -55,6 +66,19 @@ code/
 ```
 
 图鉴 `/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
+
+智能体链路是第三条可选通道，把同样的能力交给模型自主编排：
+
+```
+用户一句话 → POST /api/agent/chat
+  ├─ ToolRegistry 只导出白名单工具的 schema
+  ├─ chat（非流式）→ 模型返回 tool_calls
+  ├─ dispatcher：入参校验 → 执行 → 结构化错误回填
+  ├─ Skill.validator：低置信 / 候选接近时追加反思提示
+  └─ 无 tool_call 时收口 → answer + tool_history + trace_id
+```
+
+轮次上限 5 轮；`risk_level=high` 的工具会停在 `need_confirm`，等人工确认。
 
 ## 4. 分层与依赖方向
 

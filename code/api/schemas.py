@@ -43,9 +43,9 @@ class ChatMessage(BaseModel):
 class AskRequest(BaseModel):
     """一次快速问答请求。"""
 
-    question: str = Field(min_length=1, max_length=2000)
-    images: list[ImageAttachment] = Field(default_factory=list, max_length=5)
-    spectrum: SpectrumData | None = None
+    question: str = Field(min_length=1, max_length=2000) # 提问内容
+    images: list[ImageAttachment] = Field(default_factory=list, max_length=5) # 图片附件
+    spectrum: SpectrumData | None = None # 光谱数据
 
 
 class CandidateOut(BaseModel):
@@ -113,6 +113,40 @@ class ExplainRequest(BaseModel):
 
     question: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=10)
+
+
+class AgentChatRequest(BaseModel):
+    """ReAct 智能体对话请求：一句自然语言，工具调用由模型自行决定。"""
+
+    query: str = Field(min_length=1, max_length=2000)  # 用户提问
+    user_id: str = Field(default="default", max_length=64)  # 预留的多用户标识
+
+
+class AgentToolStep(BaseModel):
+    """一次工具调用的审计记录。"""
+
+    step: int  # 发生在第几轮循环
+    trace_id: str  # 同一次会话共享的追踪号
+    tool: str  # 工具名
+    args: dict = Field(default_factory=dict)  # 实际入参
+    ok: bool  # 是否执行成功
+
+
+class AgentChatResponse(BaseModel):
+    """ReAct 会话结果：答案 + 完整工具流水，便于前端展示与排查。
+
+    status 取值：ok 正常结束 / max_loop 达到轮次上限 / need_confirm 等待人工确认
+    """
+
+    status: str
+    answer: str
+    trace_id: str
+    skill: str
+    tool_history: list[AgentToolStep] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    reflect_notes: list[str] = Field(default_factory=list)
+    pending_tool: str | None = None
+    pending_args: dict = Field(default_factory=dict)
 
 
 class MineralOut(BaseModel):

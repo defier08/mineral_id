@@ -33,11 +33,13 @@ def _build_body(
     model: str = DEFAULT_MODEL,
     temperature: float = 0.3,
     max_tokens: int = DEFAULT_MAX_TOKENS,
+    stream: bool = True,
+    tools: list[dict] | None = None,
 ) -> bytes:
-    return json.dumps({
+    body = {
         "model": model,
         "messages": messages,
-        "stream": True,
+        "stream": stream,
         "think": False,
         "keep_alive": KEEP_ALIVE,
         "options": {
@@ -45,7 +47,76 @@ def _build_body(
             "num_ctx": NUM_CTX,
             "num_predict": max_tokens,
         },
-    }).encode("utf-8")
+    }
+    if tools:
+        body["tools"] = tools
+    return json.dumps(body).encode("utf-8")
+
+
+# 非流式调用，供 ReAct Agent 解析工具调用。
+#
+# 参数:
+#     messages: 完整对话列表，首位应为 system 提示词。
+#     tools: OpenAI 风格的 function schema 列表；为空时不带 tools 字段。
+#     timeout: 等待完整响应的秒数。
+# 返回:
+#     含 content、message、tool_calls 与原始响应的字典。
+# 抛出:
+#     ConnectionError：连不上 Ollama。
+def chat(
+    messages: list[dict],
+    tools: list[dict] | None = None,
+    model: str = DEFAULT_MODEL,
+    temperature: float = 0.3,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    timeout: int = 90,
+) -> dict:
+    body = _build_body(
+        messages,
+        model=model,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        stream=False,
+        tools=tools,
+    )
+    req = urllib.request.Request(
+        OLLAMA_URL,
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    try:
+        resp = urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.URLError as error:
+        raise ConnectionError(f"无法连接 Ollama ({OLLAMA_URL}): {error}") from error
+
+    with resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    message = data.get("message") or {}
+    calls = []
+    for call in message.get("tool_calls") or []:
+        function = call.get("function") or {}
+        arguments = function.get("arguments") or {}
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError:
+                arguments = {}
+        calls.append({
+            "id": call.get("id"),
+            "function": {
+                "name": function.get("name", ""),
+                "arguments": arguments,
+            },
+        })
+
+    return {
+        "content": message.get("content") or "",
+        "message": {**message, "tool_calls": calls},
+        "tool_calls": calls,
+        "raw": data,
+    }
 
 
 # 流式提问，逐 token 产出回复。

@@ -1,7 +1,6 @@
 """矿物图鉴路由 — /api/minerals/*  +  /api/mineral-image/*"""
 
 from pathlib import Path
-from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -24,12 +23,12 @@ image_router = APIRouter(prefix="/api/mineral-image", tags=["images"])
 #     MineralListResponse，含满足条件的总数与当前页条目；条目附带示例图 URL。
 @router.get("", response_model=MineralListResponse)
 async def get_minerals(
-    crystal_system: Optional[str] = Query(None),        # 按晶系筛选
-    mineral_class: Optional[str] = Query(None),         # 按矿物大类筛选
-    q: Optional[str] = Query(None),                     # 名称关键词搜索
+    crystal_system: str | None = Query(None),           # 按晶系筛选
+    mineral_class: str | None = Query(None),            # 按矿物大类筛选
+    q: str | None = Query(None),                        # 名称关键词搜索
     limit: int = Query(50, ge=1, le=200),               # 每页数量（1-200）
     offset: int = Query(0, ge=0),                       # 分页偏移
-    min_image_count: Optional[int] = Query(None, ge=0), # 最低图片数量（>=此值才返回）
+    min_image_count: int | None = Query(None, ge=0),    # 最低图片数量（>=此值才返回）
 ) -> MineralListResponse:
     return await list_minerals(
         crystal_system=crystal_system,

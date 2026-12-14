@@ -7,7 +7,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import ask, minerals
+from api.routers import agent, ask, minerals
 
 app = FastAPI(
     title="Mineral-ID API",
@@ -34,6 +34,7 @@ def health() -> dict:
     return {"status": "ok", "service": "mineral-id-api"}
 
 
-app.include_router(ask.router)
+app.include_router(ask.router) # 问答路由
+app.include_router(agent.router)
 app.include_router(minerals.router)
 app.include_router(minerals.image_router)
