@@ -44,8 +44,9 @@ def _tool_message(content: dict[str, Any], call_id: Any) -> dict[str, Any]:
 #     明确涉及矿物鉴定、图片或光谱时返回 True。
 def _needs_tools(query: str) -> bool:
     return bool(re.search(
-        r"矿物|矿石|岩石|石英|方解石|硬度|条痕|光泽|晶系|比重|密度|颜色|"
-        r"图片|照片|识别|鉴定|光谱|反射率|mineral|quartz|calcite|spectrum",
+        r"矿物|矿石|岩石|石英|方解石|硬度|条痕|光泽|晶系|比重|密度|颜色|解理|断口|"
+        r"莫氏|薄片|化学式|鉴定|图片|照片|识别|光谱|反射率|"
+        r"mineral|quartz|calcite|spectrum|cleavage|luster",
         query,
         re.IGNORECASE,
     ))

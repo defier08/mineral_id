@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /** 结构化回答卡 — 候选矿物、命中依据、资料摘要与按需解读 */
 import { computed } from 'vue'
-import { marked } from 'marked'
 import { Activity, ImageOff, Loader2, ScanEye, Sparkles, Square } from 'lucide-vue-next'
 import type { AskResponse } from '@/types/mineral'
 import { displayValue, formatRange } from '@/utils/format'
+import { renderMarkdown } from '@/utils/markdown'
 import KnowledgeCard from './KnowledgeCard.vue'
 
 /**
@@ -20,9 +20,6 @@ const props = defineProps<{
 
 /** explain 触发白话解读；stop 中断；openDetail 打开知识卡详情。 */
 const emit = defineEmits<{ explain: []; stop: []; openDetail: [nameEn: string] }>()
-
-// breaks: true 让单个换行也渲染成 <br>，更贴近口语分行
-marked.setOptions({ gfm: true, breaks: true })
 
 const PROPERTY_LABELS: Record<string, string> = {
   hardness: '硬度', hardness_range: '硬度区间', streak: '条痕', luster: '光泽',
@@ -47,15 +44,6 @@ function fieldLabel(field: string): string {
  */
 function percent(score: number): string {
   return (score * 100).toFixed(1)
-}
-
-/**
- * 把模型回复的 Markdown 转成 HTML。
- * @param text 原始文本；空串直接返回空串。
- * @returns 供 v-html 使用的 HTML 字符串，内容来自本地 Ollama 回复。
- */
-function renderMarkdown(text: string): string {
-  return text ? marked.parse(text) as string : ''
 }
 
 /** 抽取到的性质，压成一行便于用户核对抽取是否准确。 */

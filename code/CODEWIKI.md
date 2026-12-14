@@ -150,6 +150,8 @@ cd mineral-id-ui && npm run dev -- --host 127.0.0.1 --port 5600
 `LLM_API_KEY`、`LLM_MODEL` 三项并改掉 `LLM_PROVIDER`，代码不用动——
 请求体、工具调用结构与流式帧格式的差异都在 `infra/llm_client.py` 内部消化。
 未配置密钥时会在调用处直接抛出中文提示，不会静默失败。
+生成上限按来源区分：本地 400 token（受速度限制），云端 1200 token——
+本地模型很少输出长表格，云端会，400 会把完整回答截断在句子中间。
 
 Windows 下可双击 `code/start.bat` 一键启动前端、问答后端与图片识别服务，`stop.ps1` 按端口关闭。
 

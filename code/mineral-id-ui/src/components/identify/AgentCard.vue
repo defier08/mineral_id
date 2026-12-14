@@ -1,15 +1,12 @@
 <script setup lang="ts">
 /** 智能体回答卡 — 模型的文字结论、调用过的工具、反思提醒与结束状态 */
 import { computed } from 'vue'
-import { marked } from 'marked'
 import { AlertTriangle, Bot } from 'lucide-vue-next'
 import type { AgentChatResponse } from '@/types/mineral'
+import { renderMarkdown } from '@/utils/markdown'
 
 /** @param result 一次智能体对话的完整结果。 */
 const props = defineProps<{ result: AgentChatResponse }>()
-
-// breaks: true 让单个换行也渲染成 <br>，与 AnswerCard 的解读文本保持一致
-marked.setOptions({ gfm: true, breaks: true })
 
 /** 后端工具名到中文名称的映射，用于向用户说明智能体查了什么。 */
 const TOOL_LABELS: Record<string, string> = {
@@ -25,15 +22,6 @@ const STATUS_LABELS: Record<string, string> = {
   ok: '已完成',
   max_loop: '达到轮次上限，未能得出结论',
   need_confirm: '有操作等待确认',
-}
-
-/**
- * 把模型回复的 Markdown 转成 HTML。
- * @param text 原始文本；空串直接返回空串。
- * @returns 供 v-html 使用的 HTML 字符串，内容来自本地 Ollama 回复。
- */
-function renderMarkdown(text: string): string {
-  return text ? marked.parse(text) as string : ''
 }
 
 /** 工具调用记录，附上中文名与列表内唯一的 key。 */

@@ -25,6 +25,14 @@ DEFAULT_OPENAI_MODEL = "deepseek-chat"
 KEEP_ALIVE = -1
 NUM_CTX = 2048
 DEFAULT_MAX_TOKENS = 400
+# 云端生成速度快、按 token 计费但不按时间计费，400 会把完整的鉴定说明截断，
+# 实测 593 字的中文表格在 400 token 处断在句子中间。留足余量给长回答。
+DEFAULT_CLOUD_MAX_TOKENS = 1200
+
+
+# 取当前服务合适的生成上限：本地模型受速度限制，云端可以给足。
+def _default_max_tokens() -> int:
+    return DEFAULT_CLOUD_MAX_TOKENS if _provider() == "openai" else DEFAULT_MAX_TOKENS
 
 
 # 当前使用的模型服务：`ollama` 或 `openai`。
@@ -98,7 +106,7 @@ def _prepare_messages(messages: list[dict], provider: str) -> list[dict]:
 #     messages: 完整对话，首位应为精简后的 system 提示词。
 #     model: 模型名；为空时按 provider 从配置读取。
 #     temperature: 采样温度，0.3 兼顾稳定与自然。
-#     max_tokens: 生成上限，直接决定长回复的收尾速度。
+#     max_tokens: 生成上限，直接决定长回复的收尾速度；为空时按 provider 取默认值。
 #     stream: 是否流式。
 #     tools: OpenAI 风格的 function schema 列表；为空时不带 tools 字段。
 # 返回:
@@ -107,11 +115,13 @@ def _build_body(
     messages: list[dict],
     model: str | None = None,
     temperature: float = 0.3,
-    max_tokens: int = DEFAULT_MAX_TOKENS,
+    max_tokens: int | None = None,
     stream: bool = True,
     tools: list[dict] | None = None,
 ) -> bytes:
     provider = _provider()
+    if max_tokens is None:
+        max_tokens = _default_max_tokens()
     if provider == "openai":
         body: dict[str, Any] = {
             "model": _resolve_model(model),
@@ -233,7 +243,7 @@ def chat(
     tools: list[dict] | None = None,
     model: str | None = None,
     temperature: float = 0.3,
-    max_tokens: int = DEFAULT_MAX_TOKENS,
+    max_tokens: int | None = None,
     timeout: int = 90,
 ) -> dict:
     body = _build_body(
@@ -264,7 +274,7 @@ def stream_chat(
     messages: list[dict],
     model: str | None = None,
     temperature: float = 0.3,
-    max_tokens: int = DEFAULT_MAX_TOKENS,
+    max_tokens: int | None = None,
     timeout: int = 90,
 ) -> Iterator[str]:
     body = _build_body(messages, model=model, temperature=temperature, max_tokens=max_tokens)
