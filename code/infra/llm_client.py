@@ -42,12 +42,15 @@ def _provider() -> str:
 
 
 # 取当前服务对应的模型名，调用方显式传参时以传入值为准。
+#
+# 两个来源的模型名分开读：共用 `LLM_MODEL` 时，为云端填的 deepseek-chat
+# 会在切回本地后原样发给 Ollama，直接 404 model not found。
 def _resolve_model(model: str | None) -> str:
     if model:
         return model
     if _provider() == "openai":
         return env_value("LLM_MODEL", DEFAULT_OPENAI_MODEL)
-    return env_value("LLM_MODEL", DEFAULT_OLLAMA_MODEL)
+    return env_value("LLM_OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
 
 
 # 取聊天接口地址：Ollama 是 `/api/chat`，云端是 `{base}/chat/completions`。

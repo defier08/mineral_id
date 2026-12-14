@@ -1,7 +1,6 @@
 """通用 ReAct 循环：模型决定动作，代码负责白名单、校验和状态追踪。"""
 
 import json
-import re
 from typing import Any
 
 from infra.llm_client import chat
@@ -36,22 +35,6 @@ def _tool_message(content: dict[str, Any], call_id: Any) -> dict[str, Any]:
     return message
 
 
-# 判断当前提问是否需要矿物工具；对话回顾和普通闲聊不需要。
-#
-# 参数:
-#     query: 当前用户提问。
-# 返回:
-#     明确涉及矿物鉴定、图片或光谱时返回 True。
-def _needs_tools(query: str) -> bool:
-    return bool(re.search(
-        r"矿物|矿石|岩石|石英|方解石|硬度|条痕|光泽|晶系|比重|密度|颜色|解理|断口|"
-        r"莫氏|薄片|化学式|鉴定|图片|照片|识别|光谱|反射率|"
-        r"mineral|quartz|calcite|spectrum|cleavage|luster",
-        query,
-        re.IGNORECASE,
-    ))
-
-
 # 执行一轮 ReAct 会话，返回答案与可审计的流水。
 #
 # 参数:
@@ -80,18 +63,17 @@ def run_agent(
             "content": query + (f"\n[用户本次上传了 {len(images or [])} 张图片。]" if images else ""),
         },
     ]
-    # 无关闲聊或回顾本次对话不需要工具。实测 qwen3:14b 同时收到五个工具
-    # schema 时会偶尔忽略历史，误答“无法查看之前的对话”；这类问题直接对话。
-    if images or _needs_tools(query):
-        tool_schemas = registry.to_llm_schema(skill.allowed_tools)
-    else:
-        tool_schemas = []
+    # 工具始终交给模型，用不用、用哪个由它自己判断。此前用正则预判意图是给
+    # 本地 qwen3:14b 打的补丁（schema 太占窗口时会忽略历史），云端不需要，
+    # 而正则本身会把“解理是什么”这类没列举到的问法挡在工具之外。
+    # 每轮重算 schema：工具可能在会话中途被注册（模型造工具），循环外只算一次会漏掉。
 
     # 图片先进入识别工具，模型只接收标签和置信度，不把大段 base64 放进对话。
     # 模型之后仍可继续调用矿物库工具交叉核对。
     pending_images = list(images or [])
 
     for step in range(max_loop):
+        tool_schemas = registry.to_llm_schema(skill.allowed_tools)
         # 模型第一次做决策前，先把本次附件的真实识别结果放进流水。
         # 每张图单独调用，避免只识别第一张而漏掉其余附件。
         while pending_images:
