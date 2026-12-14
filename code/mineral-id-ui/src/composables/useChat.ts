@@ -137,11 +137,13 @@ export function useChat() {
         // 快速模式的结果在 result.summary 里，取它作为那一轮的助手回答
         const history: ChatMessage[] = entries.value
           .slice(0, index)
-          .filter((item) => item.content || item.result?.summary)
+          .filter((item) => item.content || item.result?.summary || item.agent?.answer)
           .slice(-6)
           .map((item) => ({
             role: item.role,
-            content: item.role === 'assistant' ? (item.result?.summary ?? item.content) : item.content,
+            content: item.role === 'assistant'
+              ? (item.result?.summary ?? item.agent?.answer ?? item.content)
+              : item.content,
           }))
         agentAbort = new AbortController()
         entries.value[index].agent = await api.agentChat({ query: question, history, images }, agentAbort.signal)
