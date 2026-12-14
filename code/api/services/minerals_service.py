@@ -6,8 +6,8 @@ from typing import Optional, get_origin
 from infra.mongo import get_async_collection
 
 from engine.mineral_labels import (
-    crystal_system_variants, label_crystal_system, label_mineral_class,
-    mineral_class_variants, unique_labels,
+    crystal_system_variants, label_crystal_system, label_luster,
+    label_mineral_class, label_streak, mineral_class_variants, unique_labels,
 )
 
 from api.schemas import MineralImagesResponse, MineralListResponse, MineralOut
@@ -48,6 +48,8 @@ def _normalize(doc: dict) -> dict:
     # 库内中英文写法混存，出口统一成中文，前端与下拉框才对得上
     out["crystal_system"] = label_crystal_system(out.get("crystal_system"))
     out["mineral_class"] = label_mineral_class(out.get("mineral_class"))
+    out["streak"] = label_streak(out.get("streak"))
+    out["luster"] = label_luster(out.get("luster"))
     return out
 
 

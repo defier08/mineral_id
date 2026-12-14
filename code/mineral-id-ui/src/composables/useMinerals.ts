@@ -60,7 +60,9 @@ export function useMinerals() {
     state.loading = true
     state.error = null
     try {
-      const limit = showAll.value ? 200 : 20
+      // 库内只有 76 种矿物，一页取满即可。此前默认只取 20 条，
+      // 顶部却显示 total（49 种），数字和卡片数对不上，看着像筛选漏了。
+      const limit = 200
       // 传 0 而非 undefined：后端只有收到该参数才会统计图片数量，
       // 不传的话每条记录的 image_count 会恒为 0
       const minImageCount = showAll.value ? 0 : 101

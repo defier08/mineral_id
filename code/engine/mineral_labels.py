@@ -108,3 +108,101 @@ def unique_labels(values: list[str], kind: str) -> list[str]:
     else:
         labels = {label_mineral_class(item) for item in values}
     return sorted(item for item in labels if item)
+
+
+# 光泽：库里同样是中英混存，还带 `a to b`、`a/b` 这类组合写法。
+# 表要覆盖库中出现的全部取值，避免逐词拼装把「金属光泽至土状光泽」拼错。
+LUSTERS: dict[str, str] = {
+    "vitreous": "玻璃光泽",
+    "metallic": "金属光泽",
+    "adamantine": "金刚光泽",
+    "resinous": "树脂光泽",
+    "pearly": "珍珠光泽",
+    "silky": "丝绢光泽",
+    "greasy": "油脂光泽",
+    "dull": "土状光泽",
+    "earthy": "土状光泽",
+    "submetallic": "半金属光泽",
+    "adamantine to submetallic": "金刚光泽至半金属光泽",
+    "metallic/dull": "金属光泽至土状光泽",
+    "metallic to dull": "金属光泽至土状光泽",
+    "resinous/adamantine": "树脂光泽至金刚光泽",
+    "vitreous/pearly": "玻璃光泽至珍珠光泽",
+    "metallic/adamantine": "金属光泽至金刚光泽",
+    "玻璃光泽": "玻璃光泽",
+    "金属光泽": "金属光泽",
+    "金刚光泽": "金刚光泽",
+    "玻璃光泽至珍珠光泽": "玻璃光泽至珍珠光泽",
+    "玻璃光泽至丝绢光泽": "玻璃光泽至丝绢光泽",
+    "玻璃光泽至土状光泽": "玻璃光泽至土状光泽",
+}
+
+# 条痕：本质是颜色描述，组合比光泽更零碎（棕灰、浅黄棕、铜红等），
+# 同样按整值建表；条痕颜色本身有鉴定意义，不能意译。
+STREAKS: dict[str, str] = {
+    "white": "白色",
+    "black": "黑色",
+    "gray": "灰色",
+    "grey": "灰色",
+    "lead-gray": "铅灰色",
+    "dark gray": "深灰色",
+    "dark grey": "深灰色",
+    "silver-white": "银白色",
+    "gray-black": "灰黑色",
+    "green-black": "绿黑色",
+    "greenish-black": "绿黑色",
+    "brownish-red": "棕红色",
+    "purplish-red": "紫红色",
+    "red-brown": "红棕色",
+    "copper-red": "铜红色",
+    "gold-yellow": "金黄色",
+    "brown-gray": "棕灰色",
+    "brownish-gray": "棕灰色",
+    "gray-green": "灰绿色",
+    "red": "红色",
+    "dark brown": "深棕色",
+    "light brown": "浅棕色",
+    "pale green": "浅绿色",
+    "pale yellow-brown": "浅黄棕色",
+    "pale brown to white": "浅棕色至白色",
+    "white-blue": "白蓝色",
+    "白色": "白色",
+    "淡绿色": "淡绿色",
+    "灰黑色": "灰黑色",
+    "灰绿色": "灰绿色",
+}
+
+
+# 按整值查表翻译；查不到时退回英文分词规则，避免新数据直接漏成英文。
+#
+# 参数:
+#     value: 库里的原始取值，可能已经是中文。
+#     table: 整值对照表，键为小写英文。
+# 返回:
+#     中文名；无法识别的部分保持原样，不丢信息。
+def _label_value(value: str | None, table: dict[str, str]) -> str:
+    key = str(value or "").strip()
+    if not key:
+        return ""
+    if key in table:
+        return table[key]
+    lowered = key.lower()
+    if lowered in table:
+        return table[lowered]
+
+    # 未收录：把 `a to b` / `a/b` 拆开，逐段查单词表再拼回
+    for sep, joiner in ((" to ", "至"), ("/", "、"), ("–", "至")):
+        if sep in key:
+            parts = [_label_value(part, table) for part in key.split(sep)]
+            return joiner.join(item for item in parts if item)
+    return key
+
+
+# 把库里的光泽值转成中文。
+def label_luster(value: str | None) -> str:
+    return _label_value(value, LUSTERS)
+
+
+# 把库里的条痕值转成中文。
+def label_streak(value: str | None) -> str:
+    return _label_value(value, STREAKS)

@@ -10,7 +10,9 @@ import re
 
 from infra.mineral_repository import load_minerals
 from engine.physical_filter import MatchResult
-from engine.mineral_labels import label_crystal_system, label_mineral_class
+from engine.mineral_labels import (
+    label_crystal_system, label_luster, label_mineral_class, label_streak,
+)
 
 # 中文问句里的高频虚词，滑动窗口会大量切出这些片段
 STOP_WORDS = frozenset({
@@ -122,9 +124,11 @@ def to_reference(mineral: dict) -> dict:
         "streak", "luster",
     )
     item = {name: mineral.get(name, "") for name in fields}
-    # 知识卡直接展示这两个字段，库里中英混存，出口统一成中文
+    # 知识卡直接展示这几个字段，库里中英混存，出口统一成中文
     item["mineral_class"] = label_mineral_class(item.get("mineral_class"))
     item["crystal_system"] = label_crystal_system(item.get("crystal_system"))
+    item["streak"] = label_streak(item.get("streak"))
+    item["luster"] = label_luster(item.get("luster"))
     item["hardness_min"] = mineral.get("hardness_min")
     item["hardness_max"] = mineral.get("hardness_max")
     return item
