@@ -35,7 +35,7 @@ def build_registry() -> ToolRegistry:
         "search_mineral",
         impl.search_mineral,
         SearchMineralArgs,
-        "按关键词检索矿物库，返回资料摘要",
+        "按关键词检索矿物库，返回资料摘要；返回 not_found 表示库内确实没有该矿物，不要换词重试",
     ))
     registry.register(ToolDef(
         "get_mineral_detail",

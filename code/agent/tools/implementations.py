@@ -37,9 +37,27 @@ def recognize_image(image: str) -> dict:
 
 
 # 按关键词从矿物库检索资料摘要。
+#
+# 返回:
+#     命中时 result=ok 并带 items；未命中时 result=not_found 与明确说明。
+#     空结果必须说清是"库里没有"而不是"调用失败"，否则模型会换个同义词
+#     反复重试（实测问天河石连调三次才放弃），既慢又浪费上下文。
 def search_mineral(query: str, top_k: int = 3) -> dict:
     docs = search_minerals(query, top_k=top_k)
-    return {"items": [to_reference(doc) for doc in docs]}
+    items = [to_reference(doc) for doc in docs]
+    if not items:
+        return {
+            "items": [],
+            "total": 0,
+            "result": "not_found",
+            "note": (
+                f"矿物库没有与「{query}」匹配的条目。这是检索结论，不是调用失败，"
+                "不必换同义词重试。可以直接告知用户库内未收录，"
+                "或改用 get_mineral_detail 按英文名查询；"
+                "需要的话再结合矿物学常识补充说明并标注为非库内数据。"
+            ),
+        }
+    return {"items": items, "total": len(items), "result": "ok"}
 
 
 # 复用规则引擎，从自然语言里抽性质并打分。
@@ -68,7 +86,11 @@ def get_mineral_detail(name_en: str) -> dict:
         None,
     )
     if doc is None:
-        return {"error": f"矿物库中不存在：{name_en}"}
+        return {
+            "error": f"矿物库中不存在：{name_en}",
+            "hint": "这是检索结论，不是调用失败。可改用 search_mineral 按中文名确认，"
+                    "不必换不同拼写反复重试。",
+        }
 
     fields = (
         "name_zh", "name_en", "formula", "mineral_class", "crystal_system",
