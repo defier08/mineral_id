@@ -6,7 +6,8 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from api.schemas import MineralListResponse, MineralOut
-from api.services.minerals_service import get_mineral, list_minerals, list_options, resolve_image_path_async
+from api.services.image_service import resolve_image_path_async
+from api.services.minerals_service import get_mineral, list_minerals, list_options
 
 router = APIRouter(prefix="/api/minerals", tags=["minerals"])
 image_router = APIRouter(prefix="/api/mineral-image", tags=["images"])

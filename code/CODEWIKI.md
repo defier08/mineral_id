@@ -21,8 +21,8 @@ code/
 │   └── services/
 │       ├── ask_service.py      问答编排（不调用 LLM）
 │       ├── agent_service.py    装配工具表并运行 Agent 内核
-│       ├── retrieval_service.py 矿物检索、参考摘要、紧凑上下文与提示词
-│       └── minerals_service.py 图鉴查询
+│       ├── minerals_service.py 图鉴查询（只读 MongoDB）
+│       └── image_service.py    示例图序号 → 磁盘文件
 ├── agent/                      通用 ReAct 内核（与业务路由解耦）
 │   ├── loop.py                 模型决策 → 白名单校验 → 工具执行 → 反思
 │   ├── skill.py                SkillSpec：system_prompt + 工具白名单 + 结果校验
@@ -30,16 +30,20 @@ code/
 │   └── tools/
 │       ├── registry.py         进程内工具表，按白名单导出 schema
 │       ├── schemas.py          每个工具的 pydantic 入参模型
-│       ├── implementations.py  5 个原子工具，复用 engine 与检索
+│       ├── implementations.py  5 个原子工具，复用 engine 与 infra
 │       └── dispatcher.py       结构校验 → 执行 → 统一异常包装
-├── engine/
-│   ├── identification.py       领域层：抽取 → 打分 → 模板结论
+├── engine/                     领域层：只做纯计算，不发生 I/O
+│   ├── identification.py       抽取 → 打分 → 模板结论
 │   ├── property_extractor.py   本地性质抽取（词表 + 正则，零模型）
 │   ├── physical_filter.py      加权规则打分
-│   ├── llm_client.py           Ollama 流式客户端（提速参数）
-│   ├── image_recognition.py    图片识别扩展点（自训练模型）
-│   └── demo.py                命令行 demo
-├── db/connection.py            MongoDB 同步/异步单例
+│   └── retrieval.py            矿物检索、参考摘要、紧凑上下文与提示词
+├── infra/                      基础设施层：所有 I/O 集中在此
+│   ├── mongo.py                MongoDB 同步/异步单例
+│   ├── mineral_repository.py   矿物文档读取与进程内缓存
+│   ├── llm_client.py           Ollama 流式/非流式客户端
+│   └── image_recognition.py    图片识别 HTTP 适配（调 :8010）
+├── scripts/
+│   └── demo.py                 命令行 demo（python -m scripts.demo）
 └── mineral-id-ui/               Vue 3 前端
     └── src/
         ├── pages/               Identify(问答) / Atlas(图鉴)
@@ -82,7 +86,12 @@ code/
 
 ## 4. 分层与依赖方向
 
-- `engine/` 是领域层，不依赖 FastAPI 或 Pydantic，命令行 demo 与 HTTP 共用同一段逻辑。
+依赖只能向外：`api → agent → engine → infra`，反向不允许。
+
+- `engine/` 是领域层，只做纯计算，不依赖 FastAPI、Pydantic，也不发生 I/O。
+- `infra/` 集中所有 I/O：MongoDB 连接、矿物文档缓存、Ollama 客户端、识别服务适配。
+  换数据库或换模型服务只改这一层。
+- `agent/` 只依赖 `engine` 与 `infra`，不反向依赖 `api`，避免包级循环导入。
 - `api/services` 负责编排与格式转换，`api/routers` 只做校验、调用与响应封装。
 - 快速路径与 LLM 路径分离，把等待变成用户可选项；这是响应速度的主要来源。
 - 提速靠四件事：短提示词、Ollama `keep_alive` 常驻、`num_predict` 输出上限、
@@ -91,7 +100,7 @@ code/
 ## 5. 扩展点
 
 **图片**：前端可选图、粘贴、预览，随 `AskRequest.images` 发送 base64。
-`engine/image_recognition.py` 已接入实验15 自训练 Xception 8 分类模型（辉银矿/阳起石/
+`infra/image_recognition.py` 已接入实验15 自训练 Xception 8 分类模型（辉银矿/阳起石/
 金刚石/锡石/赤铁矿/磁铁矿/石英/黄玉，test 84.73%）：模型以独立 FastAPI 服务运行在
 `127.0.0.1:8010`（源码在 `D:\DH\projects\矿物智能体-图像\图片识别`），本模块只做 HTTP 适配，
 默认用 FastSAM 自动取框口径，结果写入 `AskResponse.images.predictions`。

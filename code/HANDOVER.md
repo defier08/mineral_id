@@ -138,7 +138,7 @@ ollama pull qwen3:14b
   **不调用模型**；点「让模型详细说说」才走 `POST /api/explain`（SSE 流式，Ollama `qwen3:14b`）。
 - **图鉴**：`/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
   默认列表不带图片统计，前端传 `min_image_count` 才会附带示例图 URL。
-- **图片**：对话框可选图/粘贴/预览，随请求发 base64；`engine/image_recognition.py` 已接入
+- **图片**：对话框可选图/粘贴/预览，随请求发 base64；`infra/image_recognition.py` 已接入
   实验15 自训练 Xception 8 分类模型（独立服务 `127.0.0.1:8010`，源码在
   `D:\DH\projects\矿物智能体-图像\图片识别`），识别结果写进 `images.predictions`；
   服务未启动时如实返回 available=False。

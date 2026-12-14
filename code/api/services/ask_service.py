@@ -10,9 +10,9 @@ from api.schemas import (
     AskRequest, AskResponse, CandidateOut, ImageAttachment,
     ImagePredictionOut, ImageStatusOut, ReferenceOut,
 )
-from api.services.retrieval_service import search_minerals, to_reference
+from engine.retrieval import search_minerals, to_reference
 from engine.identification import answer
-from engine.image_recognition import recognize
+from infra.image_recognition import recognize
 from engine.physical_filter import MatchResult
 
 TOP_K = 5

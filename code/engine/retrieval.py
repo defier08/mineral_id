@@ -1,14 +1,14 @@
 """矿物资料检索与提示词组装。
 
 职责：按提问找相关矿物文档，并把资料与规则候选压成短上下文。
-矿物文档统一从 `engine.mineral_repository` 读取，避免各模块重复建缓存。
+矿物文档统一从 `infra.mineral_repository` 读取，避免各模块重复建缓存。
 提示词刻意压短：预填充长度直接决定 Ollama 的首 token 延迟。
 """
 
 import json
 import re
 
-from engine.mineral_repository import load_minerals
+from infra.mineral_repository import load_minerals
 from engine.physical_filter import MatchResult
 
 # 中文问句里的高频虚词，滑动窗口会大量切出这些片段

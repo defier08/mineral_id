@@ -3,10 +3,10 @@
 import base64
 import binascii
 
-from api.services.retrieval_service import search_minerals, to_reference
+from engine.retrieval import search_minerals, to_reference
 from engine.identification import answer
-from engine.image_recognition import recognize
-from engine.mineral_repository import load_minerals
+from infra.image_recognition import recognize
+from infra.mineral_repository import load_minerals
 
 
 # 调用现有图片识别 HTTP 适配器。

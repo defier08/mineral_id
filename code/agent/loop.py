@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from engine.llm_client import chat
+from infra.llm_client import chat
 
 from .skill import SkillSpec
 from .state import AgentState

@@ -4,7 +4,7 @@
 各自全表扫描；数据重新导入后重启进程即可生效。
 """
 
-from db.connection import get_collection
+from infra.mongo import get_collection
 
 _MINERALS: list[dict] | None = None
 

@@ -6,14 +6,14 @@
 from collections.abc import Iterator
 
 from api.schemas import ExplainRequest
-from api.services.retrieval_service import (
+from engine.retrieval import (
     SYSTEM_PROMPT,
     build_context_prompt,
     build_messages,
     search_minerals,
 )
 from engine.identification import answer
-from engine.llm_client import stream_chat
+from infra.llm_client import stream_chat
 
 EXPLAIN_TOP_K = 3
 

@@ -1,14 +1,14 @@
 """规则通道交互式 Demo — 输入物理性质或自然语言描述，查看矿物匹配排名
 
 用法:
-    python -m engine.demo                  # 交互模式，逐项输入物理性质
-    python -m engine.demo --quick --hardness 7 --streak white --luster vitreous
-    python -m engine.demo --nl             # 自然语言模式，用中文描述石头
-    python -m engine.demo --nl --desc "暗绿色长柱状，刀能划动，条痕白色"
+    python -m scripts.demo                  # 交互模式，逐项输入物理性质
+    python -m scripts.demo --quick --hardness 7 --streak white --luster vitreous
+    python -m scripts.demo --nl             # 自然语言模式，用中文描述石头
+    python -m scripts.demo --nl --desc "暗绿色长柱状，刀能划动，条痕白色"
 """
 
 import argparse
-from engine.mineral_repository import load_minerals
+from infra.mineral_repository import load_minerals
 from engine.physical_filter import PhysicalFilter, Observation
 
 

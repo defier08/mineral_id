@@ -8,7 +8,7 @@
 
 from dataclasses import dataclass
 
-from engine.mineral_repository import load_minerals
+from infra.mineral_repository import load_minerals
 from engine.physical_filter import MatchResult, Observation, PhysicalFilter
 from engine.property_extractor import extract_properties
 

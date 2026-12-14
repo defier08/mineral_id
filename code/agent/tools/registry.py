@@ -48,6 +48,3 @@ class ToolRegistry:
                 },
             })
         return schemas
-
-    def all_names(self) -> list[str]:
-        return list(self._tools.keys())
