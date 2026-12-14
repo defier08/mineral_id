@@ -5,6 +5,11 @@ from typing import Optional, get_origin
 
 from infra.mongo import get_async_collection
 
+from engine.mineral_labels import (
+    crystal_system_variants, label_crystal_system, label_mineral_class,
+    mineral_class_variants, unique_labels,
+)
+
 from api.schemas import MineralImagesResponse, MineralListResponse, MineralOut
 
 MAX_SAMPLE_IMAGES = 3  # 每矿物返回给前端的示例图数量
@@ -39,6 +44,10 @@ def _normalize(doc: dict) -> dict:
                 v = []
             # 其余 Optional 字段保持 None
         out[k] = v
+
+    # 库内中英文写法混存，出口统一成中文，前端与下拉框才对得上
+    out["crystal_system"] = label_crystal_system(out.get("crystal_system"))
+    out["mineral_class"] = label_mineral_class(out.get("mineral_class"))
     return out
 
 
@@ -84,6 +93,16 @@ async def _get_image_stats() -> dict[str, dict]:
     return stats
 
 
+# 生成大小写不敏感的精确匹配条件。
+#
+# 库里的分类值大小写不统一（`tectosilicate (K-feldspar)` 带大写 K），
+# 用 $in 精确匹配会漏掉，所以折成正则字面量；锚定首尾避免前缀误命中。
+# 注意必须传编译好的 pattern，`{"$regex": ...}` 文档放进 $in 会被 Mongo 拒绝
+# （cannot nest $ under $in）。
+def _exact(value: str) -> re.Pattern:
+    return re.compile(f"^{re.escape(value)}$", re.IGNORECASE)
+
+
 # 分页查询矿物列表并附带图片统计。
 #
 # 参数:
@@ -104,10 +123,13 @@ async def list_minerals(
     min_image_count: Optional[int] = None,
 ) -> MineralListResponse:
     query: dict = {}
-    if crystal_system:
-        query["crystal_system"] = crystal_system
-    if mineral_class:
-        query["mineral_class"] = mineral_class
+    # 前端传的是中文标签，库里两种写法都有，展开成 $in 才不会漏
+    systems = crystal_system_variants(crystal_system)
+    if systems:
+        query["crystal_system"] = {"$in": [_exact(item) for item in systems]}
+    classes = mineral_class_variants(mineral_class)
+    if classes:
+        query["mineral_class"] = {"$in": [_exact(item) for item in classes]}
     if q:
         # 转义用户输入，避免 `.*` 等被当作正则执行
         safe_q = re.escape(q)
@@ -130,11 +152,12 @@ async def list_minerals(
             return MineralListResponse(total=0, items=[])
         query["name_en"] = {"$in": valid_names}
         total = len(valid_names)
-        cursor = coll.find(query, PROJECTION).skip(offset).limit(limit)
+        # 不排序时 Mongo 的返回顺序不稳定，换筛选条件后卡片会乱跳
+        cursor = coll.find(query, PROJECTION).sort("name_en", 1).skip(offset).limit(limit)
         docs = await cursor.to_list(length=limit)
     else:
         total = await coll.count_documents(query)
-        cursor = coll.find(query, PROJECTION).skip(offset).limit(limit)
+        cursor = coll.find(query, PROJECTION).sort("name_en", 1).skip(offset).limit(limit)
         docs = await cursor.to_list(length=limit)
 
     items = []
@@ -217,12 +240,13 @@ async def get_mineral(name_en: str) -> Optional[MineralOut]:
 #     无。
 # 返回:
 #     `{"crystal_systems": [...], "mineral_classes": [...]}`，
-#     两列都已去重、剔除空值并排序。
+#     原始值先映射成中文再去重排序：库里 `monoclinic` 与 `单斜晶系` 是同一项，
+#     下拉框里只能出现一次，否则用户选哪一个都会漏掉另一半数据。
 async def list_options() -> dict:
     coll = get_async_collection("minerals")
     crystal_systems = await coll.distinct("crystal_system")
     mineral_classes = await coll.distinct("mineral_class")
     return {
-        "crystal_systems": sorted([c for c in crystal_systems if c]),
-        "mineral_classes": sorted([c for c in mineral_classes if c]),
+        "crystal_systems": unique_labels(crystal_systems, "crystal_system"),
+        "mineral_classes": unique_labels(mineral_classes, "mineral_class"),
     }

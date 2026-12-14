@@ -16,24 +16,32 @@ const emit = defineEmits<{
   click: [mineral: Mineral]
 }>()
 
-/** 矿物大类对应的顶部色条颜色 */
-const classColors: Record<string, string> = {
-  silicate: '#3D8B6E',
-  carbonate: '#7A5A8E',
-  oxide: '#B0473A',
-  sulfide: '#C9A24B',
-  halide: '#5E9EA0',
-  sulfate: '#D4824B',
-  native: '#E8E4D8',
-  phosphate: '#7A6F5E',
-  borate: '#9A5A4B',
-}
+/**
+ * 矿物大类对应的顶部色条颜色。
+ * 后端已把分类统一成中文，且带子类后缀（如「链状硅酸盐（辉石族）」），
+ * 所以按关键词包含匹配父类，不能用全等查表。
+ */
+const CLASS_PALETTE: Array<[string, string]> = [
+  ['硅酸盐', '#3D8B6E'],
+  ['碳酸盐', '#7A5A8E'],
+  ['氧化物', '#B0473A'],
+  ['硫化物', '#C9A24B'],
+  ['硫盐', '#C9A24B'],
+  ['卤化物', '#5E9EA0'],
+  ['硫酸盐', '#D4824B'],
+  ['自然元素', '#E8E4D8'],
+  ['磷酸盐', '#7A6F5E'],
+  ['硼酸盐', '#9A5A4B'],
+]
 
 /**
  * 按矿物大类取强调色，用于顶部色条与标签边框。
  * @returns 十六进制色值；未收录的大类回落到中性灰。
  */
-const accentColor = computed(() => classColors[props.mineral.mineral_class] || '#9A968A')
+const accentColor = computed(() => {
+  const name = props.mineral.mineral_class || ''
+  return CLASS_PALETTE.find(([key]) => name.includes(key))?.[1] ?? '#9A968A'
+})
 
 /** 硬度区间显示文本，规则统一由 formatRange 提供。 */
 const hardnessRange = computed(() =>

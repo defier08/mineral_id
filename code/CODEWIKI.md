@@ -76,6 +76,14 @@ code/
 问答侧边栏的知识卡详情只展示属性加 3 张示例图，不请求全量图片。
 `GET /api/minerals/{name_en}` 现在同时返回 `image_count` 与 3 个 `sample_images`。
 
+图鉴的晶系与矿物大类在库里中英混存（`monoclinic` 13 条、`单斜晶系` 5 条），
+直接精确筛选会漏掉一半。`engine/mineral_labels.py` 负责对照：
+出口一律转中文（`_normalize`、`to_reference` 各转一次），
+前端传来的中文筛选项再折回英文并用 `$in` 展开全部写法。
+库里大小写也不统一（`tectosilicate (K-feldspar)`），所以匹配用锚定首尾的
+大小写不敏感正则；把 `{"$regex": ...}` 文档塞进 `$in` 会被 Mongo 拒绝。
+列表查询带 `sort("name_en")`，否则换筛选条件后卡片顺序会变。
+
 智能体链路是第三条可选通道，把同样的能力交给模型自主编排：
 
 ```
