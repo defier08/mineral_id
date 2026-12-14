@@ -94,6 +94,37 @@ export interface ExplainRequest {
   history?: ChatMessage[]
 }
 
+/** 智能体对话请求：只传一句提问，调用哪些工具由模型自行决定。 */
+export interface AgentChatRequest {
+  query: string
+  user_id?: string
+}
+
+/** 智能体的一次工具调用记录，用于向用户展示它查了什么。 */
+export interface AgentToolStep {
+  /** 位于第几轮循环，从 0 开始。 */
+  step: number
+  trace_id: string
+  tool: string
+  args: Record<string, unknown>
+  ok: boolean
+}
+
+/** 智能体对话结果：模型的文字答案与完整的工具调用记录。 */
+export interface AgentChatResponse {
+  /** ok 正常结束 / max_loop 达到轮次上限 / need_confirm 有工具等待人工确认 */
+  status: string
+  answer: string
+  trace_id: string
+  skill: string
+  tool_history: AgentToolStep[]
+  errors: string[]
+  /** 结果校验给出的提醒，如置信度偏低、候选接近。 */
+  reflect_notes: string[]
+  pending_tool?: string | null
+  pending_args?: Record<string, unknown>
+}
+
 /** 图鉴中的矿物文档。 */
 export interface Mineral {
   name_zh: string

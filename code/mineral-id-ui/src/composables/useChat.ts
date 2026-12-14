@@ -1,19 +1,23 @@
 // 对话状态 — 单一对话框：提问、图片附件、结构化结果与按需解读
 import { nextTick, onUnmounted, ref } from 'vue'
 import { api } from '@/lib/api'
-import type { AskResponse, ChatMessage, ImageAttachment } from '@/types/mineral'
+import type { AgentChatResponse, AskResponse, ChatMessage, ImageAttachment } from '@/types/mineral'
+
+/** 问答模式：fast 走规则打分，约 10 毫秒；agent 由模型自主调用工具，需要数秒。 */
+export type ChatMode = 'fast' | 'agent'
 
 /** 待上传的图片附件：本地预览与后端 base64 共用同一份 data。 */
 export interface PendingImage extends ImageAttachment {
   data: string
 }
 
-/** 对话流中的一条记录：用户消息带附件，助手消息带结构化结果。 */
+/** 对话流中的一条记录：用户消息带附件，助手消息带结构化结果或智能体结果。 */
 export interface ChatEntry {
   role: 'user' | 'assistant'
   content: string
   images?: PendingImage[]
   result?: AskResponse
+  agent?: AgentChatResponse
   explanation?: string
   explaining?: boolean
 }
@@ -56,9 +60,12 @@ export function useChat() {
   const sending = ref(false)
   const error = ref<string | null>(null)
   const scrollRef = ref<HTMLElement | null>(null)
+  const mode = ref<ChatMode>('fast')
 
   // 中断函数不需要触发视图更新，因此不用 ref
   let abort: (() => void) | null = null
+  // 智能体请求的等待可以被用户主动停止
+  let agentAbort: AbortController | null = null
 
   /**
    * 把消息容器滚到底部。
@@ -100,13 +107,19 @@ export function useChat() {
   }
 
   /**
-   * 发送一条提问并显示结构化结果，不调用 LLM。
+   * 发送一条提问：快速模式显示规则结果，智能体模式显示模型的文字结论。
    * @param text 可选文本；不传时取输入框内容。空文本或正在请求时直接返回。
-   * @returns 无返回值；成功写入 result，失败把错误消息写进助手气泡。
+   * @returns 无返回值；成功写入 result 或 agent，失败把错误消息写进助手气泡。
+   *   智能体接口不接收图片，智能体模式下带图片发送会提示并中止。
    */
   async function send(text?: string): Promise<void> {
     const question = (text ?? input.value).trim()
     if (!question || sending.value) return
+
+    if (mode.value === 'agent' && attachments.value.length) {
+      error.value = '智能体模式暂不支持图片，请移除图片或切换到快速模式'
+      return
+    }
 
     error.value = null
     const images = attachments.value.map((item) => ({ ...item }))
@@ -118,13 +131,22 @@ export function useChat() {
     await scrollToBottom()
 
     try {
-      const result = await api.ask({ question, images })
-      entries.value[index].result = result
+      if (mode.value === 'agent') {
+        agentAbort = new AbortController()
+        entries.value[index].agent = await api.agentChat({ query: question }, agentAbort.signal)
+      } else {
+        entries.value[index].result = await api.ask({ question, images })
+      }
     } catch (e) {
-      const message = e instanceof Error ? e.message : '问答失败'
-      entries.value[index].content = message
-      error.value = message
+      if (e instanceof Error && e.name === 'AbortError') {
+        entries.value[index].content = '已停止等待智能体'
+      } else {
+        const message = e instanceof Error ? e.message : '问答失败'
+        entries.value[index].content = message
+        error.value = message
+      }
     } finally {
+      agentAbort = null
       sending.value = false
       await scrollToBottom()
     }
@@ -166,31 +188,36 @@ export function useChat() {
   }
 
   /**
-   * 中断当前流式解读。
+   * 中断当前流式解读或正在等待的智能体请求。
    * @returns 无返回值；abort 会触发 onDone，这里同步复位状态避免按钮卡住。
    */
   function stop(): void {
     abort?.()
     abort = null
+    agentAbort?.abort()
+    agentAbort = null
     entries.value.forEach((entry) => { entry.explaining = false })
   }
 
   /**
    * 清空对话与待发送附件。
-   * @returns 无返回值；正在解读时先中断。
+   * @returns 无返回值；正在解读或等待智能体时先中断。
    */
   function clear(): void {
-    if (abort) stop()
+    if (abort || agentAbort) stop()
     entries.value = []
     input.value = ''
     attachments.value = []
     error.value = null
   }
 
-  onUnmounted(() => abort?.())
+  onUnmounted(() => {
+    abort?.()
+    agentAbort?.abort()
+  })
 
   return {
-    entries, input, attachments, sending, error, scrollRef,
+    entries, input, attachments, sending, error, scrollRef, mode,
     addImages, removeImage, send, explain, stop, clear,
   }
 }

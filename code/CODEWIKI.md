@@ -47,7 +47,7 @@ code/
 └── mineral-id-ui/               Vue 3 前端
     └── src/
         ├── pages/               Identify(问答) / Atlas(图鉴)
-        ├── components/identify/ ChatPanel + AnswerCard
+        ├── components/identify/ ChatPanel + AnswerCard + AgentCard
         ├── components/          AppLayout、MineralCard 等通用组件
         ├── composables/         useChat / useMinerals
         ├── lib/api.ts           HTTP + SSE 客户端
@@ -83,6 +83,7 @@ code/
 ```
 
 轮次上限 5 轮；`risk_level=high` 的工具会停在 `need_confirm`，等人工确认。
+前端问答页右上角可在「快速 / 智能体」之间切换；智能体接口不接收图片，带图片发送会提示并中止。
 
 ## 4. 分层与依赖方向
 

@@ -1,5 +1,7 @@
 // API 客户端 — 通过 Vite 代理转发到 FastAPI
 import type {
+  AgentChatRequest,
+  AgentChatResponse,
   AskRequest,
   AskResponse,
   ExplainRequest,
@@ -85,6 +87,19 @@ export const api = {
     request<AskResponse>('/ask', {
       method: 'POST',
       body: JSON.stringify(req),
+    }),
+
+  /**
+   * 智能体对话：由本地模型决定调用哪些工具，需要数秒到十几秒。
+   * @param req 一句提问。
+   * @param signal 可选的中断信号，用于停止等待。
+   * @returns 模型的文字答案与工具调用记录。
+   */
+  agentChat: (req: AgentChatRequest, signal?: AbortSignal) =>
+    request<AgentChatResponse>('/agent/chat', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      signal,
     }),
 
   /**

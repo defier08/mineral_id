@@ -1,15 +1,22 @@
 <script setup lang="ts">
-/** 单一对话框 — 提问、图片导入、结构化回答与按需解读 */
+/** 单一对话框 — 快速/智能体两种模式、图片导入、回答展示与按需解读 */
 import { computed, ref, watch } from 'vue'
-import { AlertTriangle, Eraser, ImagePlus, Send, Sparkles, X } from 'lucide-vue-next'
+import { AlertTriangle, Eraser, ImagePlus, Send, Sparkles, Square, X } from 'lucide-vue-next'
+import AgentCard from './AgentCard.vue'
 import AnswerCard from './AnswerCard.vue'
 import { SUGGESTIONS, useChat } from '@/composables/useChat'
 import type { AskResponse } from '@/types/mineral'
 
 const {
-  entries, input, attachments, sending, error, scrollRef,
+  entries, input, attachments, sending, error, scrollRef, mode,
   addImages, removeImage, send, explain, stop, clear,
 } = useChat()
+
+/** 模式切换按钮的配置，顺序即展示顺序。 */
+const MODES = [
+  { value: 'fast', label: '快速', title: '规则打分，毫秒级返回，可附图片' },
+  { value: 'agent', label: '智能体', title: '本地模型自主调用工具，需要数秒' },
+] as const
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const hasAsked = computed(() => entries.value.some((entry) => entry.role === 'user'))
@@ -66,18 +73,33 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div class="mineral-card flex flex-col h-[70vh] min-h-[460px] lg:h-[calc(100vh-260px)]">
-    <div class="flex items-center justify-between gap-2 px-4 pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
       <p class="text-xs font-mono text-parchment-faint">描述性质或直接提问，无需填写任何参数</p>
-      <button type="button" class="btn-mineral" @click="clear">
-        <Eraser class="w-4 h-4" /> 清空
-      </button>
+      <div class="flex items-center gap-1">
+        <div class="flex items-center rounded-sm border border-parchment/12" role="group" aria-label="问答模式">
+          <button
+            v-for="item in MODES" :key="item.value" type="button"
+            class="px-3 py-1 text-xs transition-colors"
+            :class="mode === item.value ? 'bg-chalcopyrite/15 text-chalcopyrite' : 'text-parchment-dim hover:text-parchment'"
+            :aria-pressed="mode === item.value" :title="item.title"
+            @click="mode = item.value"
+          >{{ item.label }}</button>
+        </div>
+        <button type="button" class="btn-mineral" @click="clear">
+          <Eraser class="w-4 h-4" /> 清空
+        </button>
+      </div>
     </div>
 
     <div ref="scrollRef" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5" aria-live="polite">
       <div v-if="!hasAsked" class="flex flex-col items-center justify-center py-10 text-center">
         <Sparkles class="w-8 h-8 text-chalcopyrite mb-4" />
         <p class="text-sm text-parchment-dim mb-1">说说你手里的矿物，或者想知道什么</p>
-        <p class="text-xs text-parchment-faint mb-5">回答以本地矿物库规则匹配为主，可附图片交给识别模型辅助判断</p>
+        <p class="text-xs text-parchment-faint mb-5">
+          {{ mode === 'agent'
+            ? '由本地模型自主选择工具作答，需要等待数秒；此模式暂不支持图片'
+            : '回答以本地矿物库规则匹配为主，可附图片交给识别模型辅助判断' }}
+        </p>
         <div class="flex flex-wrap justify-center gap-1.5 max-w-xl">
           <button
             v-for="suggestion in SUGGESTIONS" :key="suggestion" type="button"
@@ -117,14 +139,23 @@ function onKeydown(event: KeyboardEvent): void {
             </div>
           </template>
           <template v-else>
+            <AgentCard v-if="entry.agent" :result="entry.agent" />
             <AnswerCard
-              v-if="entry.result" :result="entry.result"
+              v-else-if="entry.result" :result="entry.result"
               :explanation="entry.explanation" :explaining="entry.explaining"
               @explain="explain(index)" @stop="stop"
               @open-detail="emit('openDetail', $event)"
             />
             <p v-else-if="entry.content">{{ entry.content }}</p>
-            <span v-else-if="sending" class="typing-dots" aria-label="正在匹配"><i /><i /><i /></span>
+            <div v-else-if="sending" class="flex items-center gap-2 text-xs text-parchment-dim">
+              <span class="typing-dots" :aria-label="mode === 'agent' ? '智能体思考中' : '正在匹配'"><i /><i /><i /></span>
+              <template v-if="mode === 'agent'">
+                智能体正在思考
+                <button type="button" class="btn-mineral ml-2" @click="stop">
+                  <Square class="w-3.5 h-3.5" /> 停止
+                </button>
+              </template>
+            </div>
           </template>
         </div>
       </div>
