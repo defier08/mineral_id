@@ -11,11 +11,47 @@ class SkillSpec:
     name: str
     system_prompt: str
     allowed_tools: list[str]
-    validator: Callable[[str, dict], str | None] | None = None
+    validator: Callable[[str, dict, str], "ValidationNote | None"] | None = None
+
+
+# 校验后产生的一条提示。同一件事要分两种说法：
+# for_model 是给模型的指令，可以要求它怎么做；for_user 要展示在回答卡片上，
+# 只能是陈述句，不能对用户下命令，否则会出现「请补充你已经给出的性质」这种荒谬提示。
+@dataclass
+class ValidationNote:
+    for_model: str
+    for_user: str
+
+
+# 用户提问里可能出现的性质维度，命中任意一个说法就算已提供
+_PROPERTY_HINTS: dict[str, tuple[str, ...]] = {
+    "颜色": ("颜色", "color"),
+    "解理": ("解理", "cleavage"),
+    "断口": ("断口", "fracture"),
+    "晶系": ("晶系", "crystal"),
+    "比重": ("比重", "密度", "density"),
+    "硬度": ("硬度", "摩氏", "hardness"),
+    "条痕": ("条痕", "streak"),
+    "光泽": ("光泽", "luster"),
+}
+
+
+# 列出用户在本次提问里还没提到的性质维度，用于给建议时避重就轻
+def _missing_properties(query: str) -> list[str]:
+    text = (query or "").lower()
+    return [
+        name
+        for name, keys in _PROPERTY_HINTS.items()
+        if not any(key.lower() in text for key in keys)
+    ]
 
 
 # 第三道校验：结果语义核对，低置信或候选接近时提示交叉核验。
-def _validate_tool_result(tool_name: str, result: dict) -> str | None:
+def _validate_tool_result(
+    tool_name: str,
+    result: dict,
+    query: str = "",
+) -> ValidationNote | None:
     if not result.get("ok"):
         return None
     data = result.get("data") or {}
@@ -23,14 +59,27 @@ def _validate_tool_result(tool_name: str, result: dict) -> str | None:
     if tool_name == "recognize_image":
         predictions = data.get("predictions") or []
         if predictions and float(predictions[0].get("confidence", 0)) < 0.7:
-            return "图片识别置信度偏低，请结合矿物库或物性规则交叉核验后再下结论。"
+            return ValidationNote(
+                for_model="识别置信度低于 0.7，不要直接给出唯一结论；"
+                          "说明可能是哪几类，并建议结合物性核验。",
+                for_user="图片识别的置信度偏低，结果只作参考。",
+            )
 
     if tool_name == "match_mineral_properties":
         candidates = data.get("candidates") or []
         if len(candidates) >= 2:
-            gap = float(candidates[0].get("score", 0)) - float(candidates[1].get("score", 0))
+            first, second = candidates[0], candidates[1]
+            gap = float(first.get("score", 0)) - float(second.get("score", 0))
             if gap < 0.2:
-                return "前两个候选得分接近，请补充硬度、条痕或光泽等性质再定论。"
+                missing = _missing_properties(query)
+                advice = "、".join(missing[:2]) if missing else "镜下观察或化学成分分析"
+                return ValidationNote(
+                    for_model=f"前两个候选分差仅 {gap:.2f}，不要只报第一名；"
+                              f"回答里要说明不确定性，并可建议补充{advice}。",
+                    for_user=f"库内前两个候选得分接近"
+                             f"（{first.get('score', 0):.2f} 与 {second.get('score', 0):.2f}），"
+                             f"结论只作参考；可补充{advice}进一步区分。",
+                )
 
     return None
 

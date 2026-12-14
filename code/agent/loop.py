@@ -117,10 +117,15 @@ def _run_loop(
             })
             state.messages.append(_tool_message(result, call_id))
 
-            note = skill.validator(name, result) if skill.validator else None
+            note = (
+                skill.validator(name, result, state.user_query)
+                if skill.validator
+                else None
+            )
             if note:
-                state.reflect_notes.append(note)
-                state.messages.append({"role": "system", "content": f"反思提示：{note}"})
+                # 卡片上显示陈述句，模型收到的是指令句，两者不能混用
+                state.reflect_notes.append(note.for_user)
+                state.messages.append({"role": "system", "content": f"反思提示：{note.for_model}"})
 
     return _result(state, "max_loop", "达到最大轮次仍未得出结论")
 
