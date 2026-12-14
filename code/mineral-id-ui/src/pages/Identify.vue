@@ -17,13 +17,8 @@ const {
   mineral: detailMineral,
   loading: detailLoading,
   error: detailError,
-  images: detailImages,
-  imageTotal: detailImageTotal,
-  imagesLoading: detailImagesLoading,
-  imagesError: detailImagesError,
   open: openDetail,
   close: closeDetail,
-  loadMoreImages: loadMoreDetailImages,
 } = useMineralDetail()
 </script>
 
@@ -64,12 +59,11 @@ const {
       </div>
     </div>
 
+    <!-- 知识卡详情只展示属性；图片只在图鉴里加载 -->
     <MineralDetailDrawer
       :open="detailOpen" :mineral="detailMineral"
       :loading="detailLoading" :error="detailError"
-      :images="detailImages" :image-total="detailImageTotal"
-      :images-loading="detailImagesLoading" :images-error="detailImagesError"
-      @close="closeDetail" @load-more="loadMoreDetailImages"
+      @close="closeDetail"
     />
   </AppLayout>
 </template>

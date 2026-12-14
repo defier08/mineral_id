@@ -40,11 +40,16 @@ export function useMineralDetail() {
   }
 
   /**
-   * 打开详情并加载完整文档与第一批图片。
+   * 打开详情并加载完整文档；withImages 为 true 时才加载图片。
    * @param nameEn 矿物英文名。
    * @param fallback 已有摘要时传入，请求期间先展示它；失败时保留它。
+   * @param withImages 只在图鉴需要图片；问答侧边栏的知识卡只展示属性。
    */
-  async function open(nameEn: string, fallback: Mineral | null = null): Promise<void> {
+  async function open(
+    nameEn: string,
+    fallback: Mineral | null = null,
+    withImages = false,
+  ): Promise<void> {
     currentName = nameEn
     isOpen.value = true
     loading.value = true
@@ -53,7 +58,7 @@ export function useMineralDetail() {
     images.value = []
     imageTotal.value = 0
     imagesError.value = null
-    void loadImages(nameEn, 0)
+    if (withImages) void loadImages(nameEn, 0)
     try {
       const detail = await api.getMineral(nameEn)
       if (currentName === nameEn) mineral.value = detail

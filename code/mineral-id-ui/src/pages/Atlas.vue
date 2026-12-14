@@ -44,12 +44,12 @@ function clearFilters() {
 }
 
 /**
- * 打开详情：先用列表摘要填充抽屉，再异步拉取完整文档替换。
+ * 打开详情：先用列表摘要填充抽屉，再异步拉取完整文档和全部图片。
  * @param mineral 列表卡片传来的矿物摘要。
  * @returns 无返回值；失败时 useMineralDetail 会保留摘要，不清空抽屉。
  */
 function openDetail(mineral: Mineral): void {
-  void loadDetail(mineral.name_en, mineral)
+  void loadDetail(mineral.name_en, mineral, true)
 }
 </script>
 
