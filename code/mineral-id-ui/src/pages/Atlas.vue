@@ -154,11 +154,12 @@ function openDetail(mineral: Mineral): void {
       </div>
     </div>
 
-    <!-- 详情抽屉 — 与问答知识卡共用同一个组件 -->
+    <!-- 详情抽屉：左图右文，图片分批加载 -->
     <MineralDetailDrawer
       :open="drawerOpen" :mineral="selectedMineral" :loading="loadingDetail"
       :images="detailImages" :image-total="detailImageTotal"
       :images-loading="detailImagesLoading" :images-error="detailImagesError"
+      two-column paged
       @close="closeDrawer" @load-more="loadMoreDetailImages"
     />
   </AppLayout>

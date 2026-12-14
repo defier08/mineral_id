@@ -59,10 +59,11 @@ const {
       </div>
     </div>
 
-    <!-- 知识卡详情只展示属性；图片只在图鉴里加载 -->
+    <!-- 知识卡详情：属性 + 3 张示例图，不加载全部图片 -->
     <MineralDetailDrawer
       :open="detailOpen" :mineral="detailMineral"
       :loading="detailLoading" :error="detailError"
+      :images="detailMineral?.sample_images ?? []"
       @close="closeDetail"
     />
   </AppLayout>

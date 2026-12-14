@@ -70,8 +70,9 @@ code/
 ```
 
 图鉴 `/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
-详情面板打开时先取 `/api/minerals/{name_en}` 展示性质，再按 48 张一批取
-`/api/minerals/{name_en}/images` 逐批加载全部图片，点缩略图放大，共 20,980 张。
+图鉴详情为左图右文两栏，图片按 48 张分批加载并可点开放大；
+问答侧边栏的知识卡详情只展示属性加 3 张示例图，不请求全量图片。
+`GET /api/minerals/{name_en}` 现在同时返回 `image_count` 与 3 个 `sample_images`。
 
 智能体链路是第三条可选通道，把同样的能力交给模型自主编排：
 

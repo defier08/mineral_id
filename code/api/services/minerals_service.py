@@ -184,16 +184,31 @@ async def list_mineral_images(
 
 
 # 按英文名精确查询矿物详情。
-## 参数:
+#
+# 参数:
 #     name_en: 矿物英文名，精确匹配。
 # 返回:
-#     MineralOut；查无此矿物时返回 None，由路由层转成 404。
+#     MineralOut；image_count 与最多 3 个示例图 URL 一并返回，
+#     知识卡详情靠这 3 张图展示；查无此矿物时返回 None，由路由层转成 404。
 async def get_mineral(name_en: str) -> Optional[MineralOut]:
     coll = get_async_collection("minerals")
     doc = await coll.find_one({"name_en": name_en}, PROJECTION)
     if not doc:
         return None
-    return MineralOut(**_normalize(doc))
+
+    normed = _normalize(doc)
+    image_coll = get_async_collection("mineral_images")
+    normed["image_count"] = await image_coll.count_documents({"name_en": name_en})
+    sample_docs = await image_coll.find(
+        {"name_en": name_en},
+        {"_id": 0, "storage_path": 1},
+    ).sort("_id", 1).limit(MAX_SAMPLE_IMAGES).to_list(length=MAX_SAMPLE_IMAGES)
+    normed["sample_images"] = [
+        f"/api/mineral-image/{name_en}/{i}"
+        for i, sample in enumerate(sample_docs)
+        if sample.get("storage_path")
+    ]
+    return MineralOut(**normed)
 
 
 # 返回图鉴筛选项的全部可选值。
