@@ -114,6 +114,12 @@ export interface AgentToolStep {
   ok: boolean
 }
 
+/** 调用工具前模型写下的一句思路，与工具调用按 step 对齐。 */
+export interface AgentThought {
+  step: number
+  text: string
+}
+
 /** 智能体对话结果：模型的文字答案与完整的工具调用记录。 */
 export interface AgentChatResponse {
   /** ok 正常结束 / max_loop 达到轮次上限 / need_confirm 有工具等待人工确认 */
@@ -122,6 +128,8 @@ export interface AgentChatResponse {
   trace_id: string
   skill: string
   tool_history: AgentToolStep[]
+  /** 每轮调用工具前模型写的思路，与 tool_history 按 step 对齐。 */
+  thoughts?: AgentThought[]
   errors: string[]
   /** 结果校验给出的提醒，如置信度偏低、候选接近。 */
   reflect_notes: string[]

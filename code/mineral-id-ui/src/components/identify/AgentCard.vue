@@ -2,8 +2,8 @@
 /** 智能体回答卡 — 模型的文字结论、执行链路、反思提醒与结束状态 */
 import { computed, markRaw, ref } from 'vue'
 import {
-  AlertTriangle, BookOpen, Bot, ChevronDown, FileText, GitCompare, Image,
-  ListFilter, ScanLine, Search,
+  AlertTriangle, BookOpen, Bot, Brain, ChevronDown, FileText, GitCompare,
+  Image, ListFilter, ScanLine, Search,
 } from 'lucide-vue-next'
 import KnowledgeCard from './KnowledgeCard.vue'
 import type { AgentChatResponse } from '@/types/mineral'
@@ -80,28 +80,64 @@ function describeArgs(tool: string, args: Record<string, unknown>): string {
   }
 }
 
-/** 执行链路：每一步的动作、参数摘要、图标与成败。 */
-const steps = computed(() => {
-  // 本轮查到的矿物带中文名，能对上就把链路里的英文名换成中文；
-  // 旧记录可能没有 tool_history / minerals 字段，按空数组处理
+/** 执行链路的一行：模型的一句思路，或一次工具调用。 */
+interface ChainRow {
+  key: string
+  kind: 'thought' | 'tool'
+  icon: unknown
+  text: string
+  ok: boolean
+}
+
+/** 执行链路：把每轮模型写的思路插到该轮工具调用之前，形成「想什么 → 查什么」。 */
+const rows = computed<ChainRow[]>(() => {
+  const history = props.result.tool_history ?? []
+  // 旧记录可能没有 thoughts / minerals 字段，按空数组处理
+  const thoughtByStep = new Map(
+    (props.result.thoughts ?? []).map((item) => [item.step, item.text]),
+  )
   const zhByName = new Map(
     (props.result.minerals ?? []).map((item) => [item.name_en, item.name_zh]),
   )
 
-  return (props.result.tool_history ?? []).map((item, index) => {
+  const result: ChainRow[] = []
+  let currentStep = Number.MIN_SAFE_INTEGER
+
+  history.forEach((item, index) => {
+    // 同一轮只在第一条工具调用前插一次思路
+    if (item.step !== currentStep) {
+      currentStep = item.step
+      const thought = thoughtByStep.get(item.step)
+      if (thought) {
+        result.push({
+          key: `thought-${item.trace_id}-${item.step}`,
+          kind: 'thought',
+          icon: markRaw(Brain),
+          text: thought,
+          ok: true,
+        })
+      }
+    }
+
     const verb = TOOL_VERBS[item.tool] ?? item.tool
     let detail = describeArgs(item.tool, item.args ?? {})
     if (item.tool === 'get_mineral_detail' && detail) {
       detail = zhByName.get(detail) ?? detail
     }
-    return {
+    result.push({
       key: `${item.trace_id}-${item.step}-${item.tool}-${index}`,
+      kind: 'tool',
       icon: TOOL_ICONS[item.tool] ?? markRaw(ScanLine),
       text: detail ? `${verb}：${detail}` : verb,
       ok: item.ok,
-    }
+    })
   })
+
+  return result
 })
+
+/** 工具调用的次数，用于标题里的「N 步」（思路不算一步）。 */
+const toolSteps = computed(() => (props.result.tool_history ?? []).length)
 
 /** 结束状态到中文说明的映射。 */
 const STATUS_LABELS: Record<string, string> = {
@@ -129,15 +165,15 @@ const statusLabel = computed(() => STATUS_LABELS[props.result.status] ?? props.r
       <KnowledgeCard :mineral="topCard" :rank="1" highlight @open="emit('openDetail', $event)" />
     </div>
 
-    <!-- 执行链路：模型每一步查了什么，按发生的顺序竖排展开 -->
-    <div v-if="steps.length" class="border-t border-parchment/10 pt-3">
+    <!-- 执行链路：模型的思路与工具调用按发生顺序竖排，可折叠 -->
+    <div v-if="rows.length" class="border-t border-parchment/10 pt-3">
       <button
         type="button"
         class="flex items-center gap-1.5 text-[10px] font-mono tracking-wider-2 text-parchment-faint hover:text-parchment-dim transition-colors"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
-        <span>执行链路 · {{ steps.length }} 步</span>
+        <span>执行链路 · {{ toolSteps }} 步</span>
         <ChevronDown
           class="w-3 h-3 transition-transform"
           :class="expanded ? '' : '-rotate-90'"
@@ -146,24 +182,32 @@ const statusLabel = computed(() => STATUS_LABELS[props.result.status] ?? props.r
 
       <ul v-if="expanded" class="mt-2 space-y-1.5 border-l border-parchment/10 pl-3">
         <li
-          v-for="item in steps" :key="item.key"
-          class="flex items-start gap-2 text-[11px] leading-snug"
-          :class="item.ok ? 'text-parchment-dim' : 'text-hematite'"
+          v-for="item in rows" :key="item.key"
+          class="flex items-start gap-2 leading-snug"
+          :class="[
+            item.kind === 'thought' ? 'text-[11px] italic text-parchment-faint' : 'text-[11px]',
+            item.kind === 'tool' && !item.ok ? 'text-hematite' : '',
+            item.kind === 'tool' && item.ok ? 'text-parchment-dim' : '',
+          ]"
         >
           <component
             :is="item.icon"
             class="w-3.5 h-3.5 flex-shrink-0 mt-0.5"
-            :class="item.ok ? 'text-parchment-faint' : 'text-hematite'"
+            :class="{
+              'text-chalcopyrite/70': item.kind === 'thought',
+              'text-hematite': item.kind === 'tool' && !item.ok,
+              'text-parchment-faint': item.kind === 'tool' && item.ok,
+            }"
           />
           <span class="break-all">{{ item.text }}</span>
-          <span v-if="!item.ok" class="text-[10px] font-mono flex-shrink-0">失败</span>
+          <span v-if="item.kind === 'tool' && !item.ok" class="text-[10px] font-mono flex-shrink-0">失败</span>
         </li>
       </ul>
     </div>
 
     <!-- 结果校验的提醒与执行中的错误 -->
     <div
-      v-if="props.result.reflect_notes.length || props.result.errors.length"
+      v-if="props.result.reflect_notes?.length || props.result.errors?.length"
       class="space-y-1 border border-chalcopyrite/30 bg-chalcopyrite/8 px-3 py-2 rounded-sm"
     >
       <p

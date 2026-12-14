@@ -47,6 +47,7 @@ def _result(state: AgentState, status: str, answer: str, **extra: Any) -> dict[s
         "trace_id": state.trace_id,
         "skill": state.skill_name,
         "tool_history": state.tool_history,
+        "thoughts": state.thoughts,
         "errors": state.errors,
         "reflect_notes": state.reflect_notes,
         "minerals": list(session_minerals.get()),
@@ -73,6 +74,12 @@ def _run_loop(
         if not calls:
             state.messages.append({"role": "assistant", "content": content})
             return _result(state, "ok", content)
+
+        # 有工具调用时，content 是模型在动手前写的思路，不是最终答案：
+        # 记进 thoughts 供前端展示「想什么 → 查什么」的链路。
+        # 最后一轮没有 tool_calls 的 content 是答案本身，不能记成思考。
+        if content.strip():
+            state.thoughts.append({"step": step, "text": content.strip()})
 
         state.messages.append(response.get("message") or {
             "role": "assistant",

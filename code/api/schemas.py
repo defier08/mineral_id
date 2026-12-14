@@ -136,6 +136,13 @@ class AgentToolStep(BaseModel):
     ok: bool  # 是否执行成功
 
 
+class AgentThought(BaseModel):
+    """调用工具前模型写下的一句思路，按 step 对应到具体轮次。"""
+
+    step: int  # 发生在第几轮循环
+    text: str  # 模型的原话
+
+
 class AgentChatResponse(BaseModel):
     """ReAct 会话结果：答案 + 完整工具流水，便于前端展示与排查。
 
@@ -147,6 +154,8 @@ class AgentChatResponse(BaseModel):
     trace_id: str
     skill: str
     tool_history: list[AgentToolStep] = Field(default_factory=list)
+    # 每轮工具调用前模型写的思路，与 tool_history 按 step 对齐
+    thoughts: list[AgentThought] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     reflect_notes: list[str] = Field(default_factory=list)
     minerals: list[ReferenceOut] = Field(default_factory=list)
