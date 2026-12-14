@@ -1,6 +1,6 @@
 @echo off
-REM ¿óÎïÎÊ´ğ - Ò»¼üÆô¶¯½Å±¾
-REM Ë«»÷ÔËĞĞ£º¼ì²éÒÀÀµ²¢Æô¶¯ºó¶Ë(8001) + Ç°¶Ë(5600)
+REM ï¿½ï¿½ï¿½ï¿½ï¿½Ê´ï¿½ - Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å±ï¿½
+REM Ë«ï¿½ï¿½ï¿½ï¿½ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(8001) + Ç°ï¿½ï¿½(5600)
 
 setlocal
 set "ROOT=%~dp0"
@@ -8,73 +8,84 @@ set "BACKEND_DIR=%ROOT%"
 set "FRONTEND_DIR=%ROOT%mineral-id-ui"
 set "VENV_PY=%ROOT%.venv\Scripts\python.exe"
 
-REM ---- ¶ÁÈ¡±¾»úÊı¾İ¸ùÅäÖÃ£¨¿ÉÑ¡£¬.env.local ²»Èë¿â£©----
+REM ---- ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ¸ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½.env.local ï¿½ï¿½ï¿½ï¿½â£©----
 if exist "%ROOT%.env.local" (
     for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%ROOT%.env.local") do set "%%A=%%B"
 )
 
 echo ============================================
-echo  ¿óÎïÎÊ´ğ - Æô¶¯ÖĞ
+echo  ï¿½ï¿½ï¿½ï¿½ï¿½Ê´ï¿½ - ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 echo ============================================
 
-REM ---- ¼ì²éĞéÄâ»·¾³ ----
+REM ---- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â»·ï¿½ï¿½ ----
 if not exist "%VENV_PY%" (
-    echo [´íÎó] Î´ÕÒµ½ĞéÄâ»·¾³: .venv
-    echo        ÇëÏÈÔÚ code Ä¿Â¼Ö´ĞĞ:
+    echo [ï¿½ï¿½ï¿½ï¿½] Î´ï¿½Òµï¿½ï¿½ï¿½ï¿½â»·ï¿½ï¿½: .venv
+    echo        ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ code Ä¿Â¼Ö´ï¿½ï¿½:
     echo           python -m venv .venv
     echo           .venv\Scripts\pip install -e .
     pause
     exit /b 1
 )
 
-REM ---- ¼ì²é MongoDB ----
-echo [¼ì²é] MongoDB ...
+REM ---- ï¿½ï¿½ï¿½ MongoDB ----
+echo [ï¿½ï¿½ï¿½] MongoDB ...
 "%VENV_PY%" -c "import socket;s=socket.socket();s.settimeout(2);s.connect(('127.0.0.1',27017));s.close()" >nul 2>nul
 if errorlevel 1 (
-    echo        MongoDB Î´ÔËĞĞ£¬³¢ÊÔÆô¶¯...
+    echo        MongoDB Î´ï¿½ï¿½ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½...
     net start MongoDB >nul 2>nul
-    if errorlevel 1 echo [¾¯¸æ] ÎŞ·¨Æô¶¯ MongoDB£¬ÇëÊÖ¶¯Æô¶¯ºóÖØÊÔ
+    if errorlevel 1 echo [ï¿½ï¿½ï¿½ï¿½] ï¿½Ş·ï¿½ï¿½ï¿½ï¿½ï¿½ MongoDBï¿½ï¿½ï¿½ï¿½ï¿½Ö¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 ) else (
-    echo        MongoDB Õı³£
+    echo        MongoDB ï¿½ï¿½ï¿½ï¿½
 )
 
-REM ---- ¼ì²é Ollama ----
-echo [¼ì²é] Ollama ...
+REM ---- ï¿½ï¿½ï¿½ Ollama ----
+echo [ï¿½ï¿½ï¿½] Ollama ...
 powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -TimeoutSec 3 -UseBasicParsing).StatusCode } catch { 0 }" > "%TEMP%\ollama_check.txt" 2>nul
 findstr /C:"200" "%TEMP%\ollama_check.txt" >nul
 if errorlevel 1 (
-    echo [¾¯¸æ] Ollama Î´ÔËĞĞ£¬°´Ğè½â¶Á»áÊÜÓ°Ïì
+    echo [ï¿½ï¿½ï¿½ï¿½] Ollama Î´ï¿½ï¿½ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó°ï¿½ï¿½
 ) else (
-    echo        Ollama Õı³£
+    echo        Ollama ï¿½ï¿½ï¿½ï¿½
 )
 
-REM ---- ¼ì²éÇ°¶ËÒÀÀµ ----
+REM ---- ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----
 if not exist "%FRONTEND_DIR%\node_modules" (
-    echo [°²×°] Ç°¶ËÒÀÀµ£¨Ê×´Î½ÏÂı£©...
+    echo [ï¿½ï¿½×°] Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Î½ï¿½ï¿½ï¿½ï¿½ï¿½...
     cd /d "%FRONTEND_DIR%"
     call npm install
     if errorlevel 1 (
-        echo [´íÎó] Ç°¶ËÒÀÀµ°²×°Ê§°Ü
+        echo [ï¿½ï¿½ï¿½ï¿½] Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×°Ê§ï¿½ï¿½
         pause
         exit /b 1
     )
 )
 
-REM ---- Æô¶¯ºó¶Ë£¨ÓÃÏîÄ¿ .venv£¬ÎğÓÃÏµÍ³ python£©----
-echo [Æô¶¯] ºó¶Ë  http://localhost:8001
+REM ---- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë£ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ .venvï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÏµÍ³ pythonï¿½ï¿½----
+echo [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½ï¿½  http://localhost:8001
 start "Mineral-ID Backend" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8001"
 
 timeout /t 3 /nobreak >nul
 
-REM ---- Æô¶¯Ç°¶Ë ----
-echo [Æô¶¯] Ç°¶Ë  http://localhost:5600
+REM ---- å›¾ç‰‡è¯†åˆ«æœåŠ¡ï¼ˆç‹¬ç«‹ Python ç¯å¢ƒï¼ŒXception + FastSAMï¼‰----
+set "RECOGNIZER_DIR=%ROOT%..\..\å›¾ç‰‡è¯†åˆ«"
+if exist "%RECOGNIZER_DIR%\.venv\Scripts\python.exe" (
+    powershell -NoProfile -Command "if (-not (Get-NetTCPConnection -LocalPort 8010 -State Listen -ErrorAction SilentlyContinue)) { exit 1 }" >nul 2>nul
+    if errorlevel 1 (
+        start "Mineral-ID Recognizer" cmd /k "cd /d "%RECOGNIZER_DIR%" && .venv\Scripts\python.exe -m uvicorn api.api:app --host 127.0.0.1 --port 8010"
+    )
+) else (
+    echo [æç¤º] æœªæ‰¾åˆ°å›¾ç‰‡è¯†åˆ«ç¯å¢ƒï¼Œå›¾ç‰‡é™„ä»¶å°†æç¤ºè¯†åˆ«æœåŠ¡æœªå¯åŠ¨
+)
+
+REM ---- ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ ----
+echo [ï¿½ï¿½ï¿½ï¿½] Ç°ï¿½ï¿½  http://localhost:5600
 start "Mineral-ID Frontend" cmd /k "cd /d %FRONTEND_DIR% && npm run dev -- --host 127.0.0.1"
 
 echo ============================================
-echo  Æô¶¯Íê³É
-echo   Ç°¶Ë:   http://localhost:5600/
-echo   ºó¶ËÎÄµµ: http://localhost:8001/docs
-echo   ¹Ø±Õ¶ÔÓ¦´°¿Ú¼´¿ÉÍ£Ö¹·şÎñ
+echo  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+echo   Ç°ï¿½ï¿½:   http://localhost:5600/
+echo   ï¿½ï¿½ï¿½ï¿½Äµï¿½: http://localhost:8001/docs
+echo   ï¿½Ø±Õ¶ï¿½Ó¦ï¿½ï¿½ï¿½Ú¼ï¿½ï¿½ï¿½Í£Ö¹ï¿½ï¿½ï¿½ï¿½
 echo ============================================
 endlocal
 pause

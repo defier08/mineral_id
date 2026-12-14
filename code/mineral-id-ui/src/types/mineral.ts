@@ -100,6 +100,8 @@ export interface AgentChatRequest {
   user_id?: string
   /** 本轮之前的对话，按时间正序；不传时模型只能看到当前这一句提问。 */
   history?: ChatMessage[]
+  /** 本次上传的图片，交给 recognize_image 工具，不直接发给大模型。 */
+  images?: ImageAttachment[]
 }
 
 /** 智能体的一次工具调用记录，用于向用户展示它查了什么。 */

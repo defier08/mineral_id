@@ -63,6 +63,7 @@ def run_agent(
     user_id: str = "default",
     max_loop: int = 5,
     history: list[dict[str, Any]] | None = None,
+    images: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     state = AgentState(user_query=query, user_id=user_id, skill_name=skill.name)
     state.messages = [
@@ -73,16 +74,45 @@ def run_agent(
             for item in (history or [])
             if item.get("role") in {"user", "assistant"} and str(item.get("content", "")).strip()
         ],
-        {"role": "user", "content": query},
+        {
+            "role": "user",
+            "content": query + (f"\n[用户本次上传了 {len(images or [])} 张图片。]" if images else ""),
+        },
     ]
     # 无关闲聊或回顾本次对话不需要工具。实测 qwen3:14b 同时收到五个工具
     # schema 时会偶尔忽略历史，误答“无法查看之前的对话”；这类问题直接对话。
-    if _needs_tools(query):
+    if images or _needs_tools(query):
         tool_schemas = registry.to_llm_schema(skill.allowed_tools)
     else:
         tool_schemas = []
 
+    # 图片先进入识别工具，模型只接收标签和置信度，不把大段 base64 放进对话。
+    # 模型之后仍可继续调用矿物库工具交叉核对。
+    pending_images = list(images or [])
+
     for step in range(max_loop):
+        # 模型第一次做决策前，先把本次附件的真实识别结果放进流水。
+        # 每张图单独调用，避免只识别第一张而漏掉其余附件。
+        while pending_images:
+            image = pending_images.pop(0)
+            data = str(image.get("data") or "")
+            args = {"image": data} if data else {}
+            result = dispatch_tool(registry, "recognize_image", args)
+            # 审计记录不保存 base64，防止响应体和日志被图片内容撑大
+            audit_args = {"filename": image.get("name", ""), "has_data": bool(data)}
+            state.tool_history.append({
+                "step": step,
+                "trace_id": state.trace_id,
+                "tool": "recognize_image",
+                "args": audit_args,
+                "ok": result["ok"],
+            })
+            state.messages.append(_tool_message(result, None))
+            note = skill.validator("recognize_image", result) if skill.validator else None
+            if note:
+                state.reflect_notes.append(note)
+                state.messages.append({"role": "system", "content": f"反思提示：{note}"})
+
         response = chat(state.messages, tools=tool_schemas)
         content = str(response.get("content") or "")
         calls = response.get("tool_calls") or []

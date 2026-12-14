@@ -83,7 +83,9 @@ code/
 ```
 
 轮次上限 5 轮；`risk_level=high` 的工具会停在 `need_confirm`，等人工确认。
-前端问答页右上角可在「快速 / 智能体」之间切换；智能体接口不接收图片，带图片发送会提示并中止。
+前端问答页右上角可在「快速 / 智能体」之间切换。智能体请求可携带最多最近 6 条对话和 5 张图片；
+附件先交给 `recognize_image`，只把标签与置信度交给模型，工具流水不保存 base64。
+模型可以继续检索矿物库；回顾与闲聊不携带工具 schema，避免模型忽略对话历史。
 
 ## 4. 分层与依赖方向
 
@@ -104,7 +106,8 @@ code/
 `infra/image_recognition.py` 已接入实验15 自训练 Xception 8 分类模型（辉银矿/阳起石/
 金刚石/锡石/赤铁矿/磁铁矿/石英/黄玉，test 84.73%）：模型以独立 FastAPI 服务运行在
 `127.0.0.1:8010`（源码在 `D:\DH\projects\矿物智能体-图像\图片识别`），本模块只做 HTTP 适配，
-默认用 FastSAM 自动取框口径，结果写入 `AskResponse.images.predictions`。
+默认用 FastSAM 自动取框口径，快速模式结果写入 `AskResponse.images.predictions`；
+智能体模式通过 `recognize_image` 工具读取相同结果。
 服务未启动时 `recognize()` 返回 `available=False` 并说明原因，不伪造结果。
 地址可用 `MINERAL_RECOGNIZER_URL` 覆盖，`MINERAL_RECOGNIZER_AUTO=0` 关闭自动取框。
 
@@ -130,7 +133,7 @@ cd mineral-id-ui && npm run dev -- --host 127.0.0.1 --port 5600
 把 `MINERAL_DELIVERY_ROOT` 改成交付包所在目录；`start.bat` 会自动读取。
 数据库里若仍是旧库的绝对路径，可不配置。跨机迁移与验收见 `MIGRATION.md`。
 
-Windows 下可双击 `code/start.bat` 一键启动前后端，`stop.ps1` 按端口关闭。
+Windows 下可双击 `code/start.bat` 一键启动前端、问答后端与图片识别服务，`stop.ps1` 按端口关闭。
 
 ## 7. 约定
 

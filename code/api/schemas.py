@@ -122,6 +122,8 @@ class AgentChatRequest(BaseModel):
     user_id: str = Field(default="default", max_length=64)  # 预留的多用户标识
     # 之前的对话，按时间正序；不传时模型只能看到当前这一句提问
     history: list[ChatMessage] = Field(default_factory=list, max_length=10)
+    # 本次上传的图片；data 为 base64，进入 recognize_image 工具，不直接交给大模型
+    images: list[ImageAttachment] = Field(default_factory=list, max_length=5)
 
 
 class AgentToolStep(BaseModel):

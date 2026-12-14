@@ -97,7 +97,7 @@ function onKeydown(event: KeyboardEvent): void {
         <p class="text-sm text-parchment-dim mb-1">说说你手里的矿物，或者想知道什么</p>
         <p class="text-xs text-parchment-faint mb-5">
           {{ mode === 'agent'
-            ? '由本地模型自主选择工具作答，需要等待数秒；此模式暂不支持图片'
+            ? '由本地模型自主选择工具作答，需要等待数秒；可附图片交给识别模型'
             : '回答以本地矿物库规则匹配为主，可附图片交给识别模型辅助判断' }}
         </p>
         <div class="flex flex-wrap justify-center gap-1.5 max-w-xl">

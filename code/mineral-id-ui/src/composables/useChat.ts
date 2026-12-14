@@ -108,21 +108,22 @@ export function useChat() {
 
   /**
    * 发送一条提问：快速模式显示规则结果，智能体模式显示模型的文字结论。
-   * @param text 可选文本；不传时取输入框内容。空文本或正在请求时直接返回。
+   * @param text 可选文本；不传时取输入框内容。文字和附件均为空，或正在请求时直接返回。
    * @returns 无返回值；成功写入 result 或 agent，失败把错误消息写进助手气泡。
-   *   智能体接口不接收图片，智能体模式下带图片发送会提示并中止。
    */
   async function send(text?: string): Promise<void> {
-    const question = (text ?? input.value).trim()
-    if (!question || sending.value) return
+    const typed = (text ?? input.value).trim()
+    if ((!typed && !attachments.value.length) || sending.value) return
 
-    if (mode.value === 'agent' && attachments.value.length) {
-      error.value = '智能体模式暂不支持图片，请移除图片或切换到快速模式'
+    const images = attachments.value.map((item) => ({ ...item }))
+    // 只上传图片时自动生成一句提问；快速模式保持原要求，需要用户输入性质或名称
+    if (!typed && mode.value === 'fast') {
+      error.value = '快速模式需要补充一句提问；只发图片时可切换到智能体模式'
       return
     }
+    const question = typed || '请识别这张图片中的矿物'
 
     error.value = null
-    const images = attachments.value.map((item) => ({ ...item }))
     entries.value.push({ role: 'user', content: question, images })
     const index = entries.value.push({ role: 'assistant', content: '' }) - 1
     sending.value = true
@@ -143,7 +144,7 @@ export function useChat() {
             content: item.role === 'assistant' ? (item.result?.summary ?? item.content) : item.content,
           }))
         agentAbort = new AbortController()
-        entries.value[index].agent = await api.agentChat({ query: question, history }, agentAbort.signal)
+        entries.value[index].agent = await api.agentChat({ query: question, history, images }, agentAbort.signal)
       } else {
         entries.value[index].result = await api.ask({ question, images })
       }

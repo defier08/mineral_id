@@ -11,4 +11,5 @@ router = APIRouter(prefix="/api/agent", tags=["agent"])
 @router.post("/chat", response_model=AgentChatResponse)
 def post_agent_chat(request: AgentChatRequest) -> AgentChatResponse:
     history = [item.model_dump() for item in request.history]
-    return AgentChatResponse(**agent_chat(request.query, request.user_id, history))
+    images = [item.model_dump() for item in request.images]
+    return AgentChatResponse(**agent_chat(request.query, request.user_id, history, images))
