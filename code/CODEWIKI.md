@@ -12,7 +12,7 @@
 code/
 ├── api/
 │   ├── main.py                 FastAPI 入口、CORS、健康检查
-│   ├── config.py               运行时配置（MINERAL_DELIVERY_ROOT 数据根）
+│   ├── config.py               运行时配置（数据根目录，委托 infra/settings）
 │   ├── schemas.py              请求/响应模型（含图片与光谱类型契约）
 │   ├── routers/
 │   │   ├── ask.py              POST /api/ask、POST /api/explain
@@ -41,7 +41,8 @@ code/
 ├── infra/                      基础设施层：所有 I/O 集中在此
 │   ├── mongo.py                MongoDB 同步/异步单例
 │   ├── mineral_repository.py   矿物文档读取与进程内缓存
-│   ├── llm_client.py           Ollama 流式/非流式客户端
+│   ├── llm_client.py           模型调用：本地 Ollama 与云端 OpenAI 兼容接口
+│   ├── settings.py             `.env.local` 读取（api 与 infra 共用）
 │   └── image_recognition.py    图片识别 HTTP 适配（调 :8010）
 ├── scripts/
 │   └── demo.py                 命令行 demo（python -m scripts.demo）
@@ -143,6 +144,12 @@ cd mineral-id-ui && npm run dev -- --host 127.0.0.1 --port 5600
 图鉴示例图需要指定数据交付包根目录：复制 `code/.env.example` 为 `code/.env.local`，
 把 `MINERAL_DELIVERY_ROOT` 改成交付包所在目录；`start.bat` 会自动读取。
 数据库里若仍是旧库的绝对路径，可不配置。跨机迁移与验收见 `MIGRATION.md`。
+
+模型服务用 `LLM_PROVIDER` 切换：`ollama`（默认，本地 qwen3:14b）或 `openai`
+（任意 OpenAI 兼容云端接口）。切云端只需在同一文件里填 `LLM_BASE_URL`、
+`LLM_API_KEY`、`LLM_MODEL` 三项并改掉 `LLM_PROVIDER`，代码不用动——
+请求体、工具调用结构与流式帧格式的差异都在 `infra/llm_client.py` 内部消化。
+未配置密钥时会在调用处直接抛出中文提示，不会静默失败。
 
 Windows 下可双击 `code/start.bat` 一键启动前端、问答后端与图片识别服务，`stop.ps1` 按端口关闭。
 
