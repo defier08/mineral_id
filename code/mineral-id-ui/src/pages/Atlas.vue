@@ -18,8 +18,13 @@ const {
   isOpen: drawerOpen,
   mineral: selectedMineral,
   loading: loadingDetail,
+  images: detailImages,
+  imageTotal: detailImageTotal,
+  imagesLoading: detailImagesLoading,
+  imagesError: detailImagesError,
   open: loadDetail,
   close: closeDrawer,
+  loadMoreImages: loadMoreDetailImages,
 } = useMineralDetail()
 
 // 页面挂载时同时加载筛选项和矿物列表
@@ -152,7 +157,9 @@ function openDetail(mineral: Mineral): void {
     <!-- 详情抽屉 — 与问答知识卡共用同一个组件 -->
     <MineralDetailDrawer
       :open="drawerOpen" :mineral="selectedMineral" :loading="loadingDetail"
-      @close="closeDrawer"
+      :images="detailImages" :image-total="detailImageTotal"
+      :images-loading="detailImagesLoading" :images-error="detailImagesError"
+      @close="closeDrawer" @load-more="loadMoreDetailImages"
     />
   </AppLayout>
 </template>

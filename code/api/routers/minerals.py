@@ -5,9 +5,11 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from api.schemas import MineralListResponse, MineralOut
+from api.schemas import MineralImagesResponse, MineralListResponse, MineralOut
 from api.services.image_service import resolve_image_path_async
-from api.services.minerals_service import get_mineral, list_minerals, list_options
+from api.services.minerals_service import (
+    get_mineral, list_mineral_images, list_minerals, list_options,
+)
 
 router = APIRouter(prefix="/api/minerals", tags=["minerals"])
 image_router = APIRouter(prefix="/api/mineral-image", tags=["images"])
@@ -64,6 +66,22 @@ async def get_mineral_by_name(name_en: str) -> MineralOut:
     if not m:
         raise HTTPException(status_code=404, detail=f"未找到矿物: {name_en}")
     return m
+
+
+# 分页获取某个矿物的全部图片，供详情面板逐批展示。
+#
+# 参数:
+#     name_en: 矿物英文名。
+#     limit / offset: 每批数量与起始序号，limit 限制在 1-200。
+# 返回:
+#     MineralImagesResponse：图片总数、本批 URL 与是否还有下一批。
+@router.get("/{name_en}/images", response_model=MineralImagesResponse)
+async def get_mineral_images(
+    name_en: str,
+    limit: int = Query(48, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> MineralImagesResponse:
+    return await list_mineral_images(name_en, limit=limit, offset=offset)
 
 
 # 返回矿物示例图文件。

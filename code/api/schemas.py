@@ -153,6 +153,15 @@ class AgentChatResponse(BaseModel):
     pending_args: dict = Field(default_factory=dict)
 
 
+class MineralImagesResponse(BaseModel):
+    """某个矿物的图片分页：total 是该矿物的图片总数，images 是当前一段的 URL。"""
+
+    name_en: str
+    total: int
+    images: list[str] = Field(default_factory=list)
+    has_more: bool = False
+
+
 class MineralOut(BaseModel):
     """矿物图鉴条目，字段与 MongoDB `minerals` 集合文档对齐。
 

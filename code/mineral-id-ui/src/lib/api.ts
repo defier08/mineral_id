@@ -7,6 +7,7 @@ import type {
   ExplainRequest,
   Mineral,
   MineralListResponse,
+  MineralImages,
   MineralOptions,
 } from '@/types/mineral'
 
@@ -194,6 +195,17 @@ export const api = {
    */
   getMineral: (name_en: string) =>
     request<Mineral>(`/minerals/${encodeURIComponent(name_en)}`),
+
+  /**
+   * 分页获取某个矿物的全部图片。
+   * @param name_en 矿物英文名，会做 URL 编码。
+   * @param offset 起始序号；limit 每批数量。
+   * @returns 图片总数、本批 URL 与是否还有下一批。
+   */
+  getMineralImages: (name_en: string, offset = 0, limit = 48) =>
+    request<MineralImages>(
+      `/minerals/${encodeURIComponent(name_en)}/images?offset=${offset}&limit=${limit}`,
+    ),
 
   /** 获取筛选项。@returns 晶系与矿物大类的去重列表。 */
   getOptions: () => request<MineralOptions>('/minerals/options'),

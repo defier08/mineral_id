@@ -17,7 +17,7 @@ code/
 │   ├── routers/
 │   │   ├── ask.py              POST /api/ask、POST /api/explain
 │   │   ├── agent.py            POST /api/agent/chat（ReAct 智能体）
-│   │   └── minerals.py         图鉴与示例图
+│   │   └── minerals.py         图鉴、详情、图片分页与示例图
 │   └── services/
 │       ├── ask_service.py      问答编排（不调用 LLM）
 │       ├── agent_service.py    装配工具表并运行 Agent 内核
@@ -70,6 +70,8 @@ code/
 ```
 
 图鉴 `/api/minerals/*` 与 `/api/mineral-image/*` 是独立只读通道，不参与问答。
+详情面板打开时先取 `/api/minerals/{name_en}` 展示性质，再按 48 张一批取
+`/api/minerals/{name_en}/images` 逐批加载全部图片，点缩略图放大，共 20,980 张。
 
 智能体链路是第三条可选通道，把同样的能力交给模型自主编排：
 

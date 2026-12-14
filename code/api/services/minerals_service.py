@@ -5,9 +5,10 @@ from typing import Optional, get_origin
 
 from infra.mongo import get_async_collection
 
-from api.schemas import MineralListResponse, MineralOut
+from api.schemas import MineralImagesResponse, MineralListResponse, MineralOut
 
 MAX_SAMPLE_IMAGES = 3  # 每矿物返回给前端的示例图数量
+IMAGE_PAGE_SIZE = 48  # 详情页每次加载的图片数量，避免一次渲染上千张
 
 
 # 按响应模型字段生成投影，新增字段时无需两处维护；显式排除 _id
@@ -148,9 +149,42 @@ async def list_minerals(
     return MineralListResponse(total=total, items=items)
 
 
-# 按英文名精确查询矿物详情。
+# 分页返回某个矿物的全部图片 URL。
 #
 # 参数:
+#     name_en: 矿物英文名，精确匹配。
+#     limit: 本页数量，由路由层限制在 1-200。
+#     offset: 起始序号，与 /api/mineral-image 的序号定义一致（按 _id 升序）。
+# 返回:
+#     MineralImagesResponse；URL 只含序号，不暴露磁盘路径。
+#     没有该矿物时 total 为 0，前端据此提示暂无图片。
+async def list_mineral_images(
+    name_en: str,
+    limit: int = IMAGE_PAGE_SIZE,
+    offset: int = 0,
+) -> MineralImagesResponse:
+    coll = get_async_collection("mineral_images")
+    total = await coll.count_documents({"name_en": name_en})
+    docs = await coll.find(
+        {"name_en": name_en},
+        {"_id": 0, "storage_path": 1},
+    ).sort("_id", 1).skip(offset).limit(limit).to_list(length=limit)
+
+    images = [
+        f"/api/mineral-image/{name_en}/{offset + i}"
+        for i, doc in enumerate(docs)
+        if doc.get("storage_path")
+    ]
+    return MineralImagesResponse(
+        name_en=name_en,
+        total=total,
+        images=images,
+        has_more=offset + len(docs) < total,
+    )
+
+
+# 按英文名精确查询矿物详情。
+## 参数:
 #     name_en: 矿物英文名，精确匹配。
 # 返回:
 #     MineralOut；查无此矿物时返回 None，由路由层转成 404。

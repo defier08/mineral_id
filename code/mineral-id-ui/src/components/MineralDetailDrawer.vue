@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** 矿物详情抽屉 — 图鉴页与知识卡共用，Teleport 到 body 避免层级隔离 */
+import { ref, watch } from 'vue'
 import { Loader2, X } from 'lucide-vue-next'
 import type { Mineral } from '@/types/mineral'
 import { displayValue, formatRange } from '@/utils/format'
@@ -9,18 +10,36 @@ const props = defineProps<{
   mineral: Mineral | null
   loading?: boolean
   error?: string | null
+  /** 已加载的图片 URL；由 useMineralDetail 分批追加。 */
+  images?: string[]
+  /** 该矿物的图片总数。 */
+  imageTotal?: number
+  imagesLoading?: boolean
+  imagesError?: string | null
 }>()
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; loadMore: [] }>()
+
+// 点击缩略图后在上方放大展示；切换矿物时复位
+const preview = ref<string | null>(null)
+watch(() => props.mineral?.name_en, () => { preview.value = null })
 </script>
 
 <template>
   <Teleport to="body">
-    <transition name="drawer">
-      <div v-if="props.open" class="fixed inset-0 z-50 flex justify-end">
-        <div class="absolute inset-0 bg-ink-900/70 backdrop-blur-sm" @click="emit('close')" />
+    <!-- 直接按开关状态决定位置与透明度，不依赖过渡动画：
+         动画需要逐帧推进，页面被节流或暂停时会停在屏幕外，用户点了卡片却看不到内容 -->
+    <div
+      class="fixed inset-0 z-50 flex justify-end overflow-hidden"
+      :class="props.open ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+      :aria-hidden="!props.open"
+    >
+      <div class="absolute inset-0 bg-ink-900/70 backdrop-blur-sm" @click="emit('close')" />
 
-        <aside class="relative w-full max-w-md h-full bg-ink-800 border-l border-parchment/12 overflow-y-auto shadow-2xl">
+      <aside
+        class="relative w-full max-w-md h-full bg-ink-800 border-l border-parchment/12 overflow-y-auto shadow-2xl"
+        :class="props.open ? 'translate-x-0' : 'translate-x-full'"
+      >
           <div v-if="props.mineral" class="p-6 lg:p-8">
             <div class="flex justify-end mb-4">
               <button
@@ -38,6 +57,47 @@ const emit = defineEmits<{ close: [] }>()
             <h2 class="font-display text-4xl text-parchment mb-1">{{ props.mineral.name_zh }}</h2>
             <p class="font-mono text-sm text-parchment-dim mb-3">{{ props.mineral.name_en }}</p>
             <p class="font-mono text-base text-chalcopyrite mb-6">{{ props.mineral.formula }}</p>
+
+            <!-- 图片区：先显示放大图，再显示可点击的缩略图网格 -->
+            <div v-if="props.images?.length || props.imagesLoading" class="mb-6">
+              <div class="flex items-baseline justify-between mb-2">
+                <h3 class="text-[10px] tracking-wider-2 uppercase text-chalcopyrite">图片</h3>
+                <span class="text-[10px] font-mono text-parchment-faint">
+                  已加载 {{ props.images?.length ?? 0 }} / 共 {{ props.imageTotal ?? 0 }} 张
+                </span>
+              </div>
+
+              <button
+                v-if="preview" type="button" class="block w-full mb-2 group"
+                aria-label="收起放大图" @click="preview = null"
+              >
+                <img :src="preview" alt="放大预览" class="w-full rounded-sm border border-parchment/12" />
+                <span class="text-[10px] font-mono text-parchment-faint group-hover:text-parchment">点击收起</span>
+              </button>
+
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  v-for="(image, index) in props.images" :key="image" type="button"
+                  class="aspect-square overflow-hidden rounded-sm border transition-colors"
+                  :class="preview === image ? 'border-chalcopyrite' : 'border-parchment/10 hover:border-chalcopyrite/50'"
+                  :aria-label="`查看第 ${index + 1} 张图片`" @click="preview = image"
+                >
+                  <img :src="image" :alt="`${props.mineral.name_zh} 第 ${index + 1} 张`" loading="lazy" class="w-full h-full object-cover" />
+                </button>
+              </div>
+
+              <p v-if="props.imagesError" class="mt-2 text-[10px] font-mono text-hematite">{{ props.imagesError }}</p>
+              <div v-if="props.imagesLoading" class="mt-2 flex items-center gap-2 text-[10px] font-mono text-parchment-faint">
+                <Loader2 class="w-3 h-3 animate-spin" /> 正在加载图片…
+              </div>
+              <button
+                v-else-if="(props.images?.length ?? 0) < (props.imageTotal ?? 0)" type="button"
+                class="mt-2 w-full text-[11px] font-mono py-1.5 border border-parchment/12 rounded-sm text-parchment-dim hover:text-parchment hover:border-chalcopyrite/40 transition-colors"
+                @click="emit('loadMore')"
+              >
+                加载更多（还有 {{ (props.imageTotal ?? 0) - (props.images?.length ?? 0) }} 张）
+              </button>
+            </div>
 
             <dl class="grid grid-cols-2 gap-y-4 gap-x-6 mb-6 pb-6 border-b border-parchment/8">
               <div>
@@ -128,26 +188,6 @@ const emit = defineEmits<{ close: [] }>()
             <button type="button" class="btn-mineral mt-4" @click="emit('close')">关闭</button>
           </div>
         </aside>
-      </div>
-    </transition>
+    </div>
   </Teleport>
 </template>
-
-<style scoped>
-.drawer-enter-active,
-.drawer-leave-active {
-  transition: opacity 0.25s ease;
-}
-.drawer-enter-active aside,
-.drawer-leave-active aside {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.drawer-enter-from,
-.drawer-leave-to {
-  opacity: 0;
-}
-.drawer-enter-from aside,
-.drawer-leave-to aside {
-  transform: translateX(100%);
-}
-</style>

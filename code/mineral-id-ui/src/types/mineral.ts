@@ -166,6 +166,14 @@ export interface Mineral {
   sample_images: string[]
 }
 
+/** 某个矿物的图片分页：total 是该矿物的图片总数，images 是当前一批的 URL。 */
+export interface MineralImages {
+  name_en: string
+  total: number
+  images: string[]
+  has_more: boolean
+}
+
 /** 图鉴分页响应：total 是筛选后的总数，items 是当前页。 */
 export interface MineralListResponse {
   total: number

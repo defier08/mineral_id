@@ -17,8 +17,13 @@ const {
   mineral: detailMineral,
   loading: detailLoading,
   error: detailError,
+  images: detailImages,
+  imageTotal: detailImageTotal,
+  imagesLoading: detailImagesLoading,
+  imagesError: detailImagesError,
   open: openDetail,
   close: closeDetail,
+  loadMoreImages: loadMoreDetailImages,
 } = useMineralDetail()
 </script>
 
@@ -62,7 +67,9 @@ const {
     <MineralDetailDrawer
       :open="detailOpen" :mineral="detailMineral"
       :loading="detailLoading" :error="detailError"
-      @close="closeDetail"
+      :images="detailImages" :image-total="detailImageTotal"
+      :images-loading="detailImagesLoading" :images-error="detailImagesError"
+      @close="closeDetail" @load-more="loadMoreDetailImages"
     />
   </AppLayout>
 </template>

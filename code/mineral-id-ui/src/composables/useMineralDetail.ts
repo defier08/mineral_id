@@ -1,33 +1,81 @@
-// 矿物详情抽屉状态 — 图鉴页与问答页共用，统一“打开 → 拉取完整文档 → 展示”的流程
+// 矿物详情抽屉状态 — 图鉴页与问答页共用，统一“打开 → 拉取完整文档与图片 → 展示”的流程
 import { ref } from 'vue'
 import { api } from '@/lib/api'
 import type { Mineral } from '@/types/mineral'
 import { toErrorMessage } from '@/utils/format'
+
+const IMAGE_PAGE_SIZE = 48
 
 export function useMineralDetail() {
   const isOpen = ref(false)
   const mineral = ref<Mineral | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const images = ref<string[]>([])
+  const imageTotal = ref(0)
+  const imagesLoading = ref(false)
+  const imagesError = ref<string | null>(null)
+  // 当前打开的矿物名，防止切换矿物时旧请求把图片写进新详情
+  let currentName = ''
 
   /**
-   * 打开详情并加载完整文档。
+   * 加载一段图片并追加到列表。
+   * @param nameEn 矿物英文名。
+   * @param offset 起始序号，0 表示重新加载。
+   * @returns 无返回值；失败时写入 imagesError，已加载的图片保留。
+   */
+  async function loadImages(nameEn: string, offset: number): Promise<void> {
+    imagesLoading.value = true
+    imagesError.value = null
+    try {
+      const page = await api.getMineralImages(nameEn, offset, IMAGE_PAGE_SIZE)
+      if (currentName !== nameEn) return
+      images.value = offset === 0 ? page.images : [...images.value, ...page.images]
+      imageTotal.value = page.total
+    } catch (e) {
+      if (currentName === nameEn) imagesError.value = toErrorMessage(e, '加载图片失败')
+    } finally {
+      if (currentName === nameEn) imagesLoading.value = false
+    }
+  }
+
+  /**
+   * 打开详情并加载完整文档与第一批图片。
    * @param nameEn 矿物英文名。
    * @param fallback 已有摘要时传入，请求期间先展示它；失败时保留它。
    */
   async function open(nameEn: string, fallback: Mineral | null = null): Promise<void> {
+    currentName = nameEn
     isOpen.value = true
     loading.value = true
     error.value = null
     mineral.value = fallback
+    images.value = []
+    imageTotal.value = 0
+    imagesError.value = null
+    void loadImages(nameEn, 0)
     try {
-      mineral.value = await api.getMineral(nameEn)
+      const detail = await api.getMineral(nameEn)
+      if (currentName === nameEn) mineral.value = detail
     } catch (e) {
-      error.value = toErrorMessage(e, '加载矿物详情失败')
-      if (!fallback) mineral.value = null
+      if (currentName === nameEn) {
+        error.value = toErrorMessage(e, '加载矿物详情失败')
+        if (!fallback) mineral.value = null
+      }
     } finally {
-      loading.value = false
+      if (currentName === nameEn) loading.value = false
     }
+  }
+
+  /**
+   * 继续加载下一批图片。
+   * @returns 无返回值；没有更多、正在加载或缺矿物名时直接返回。
+   */
+  function loadMoreImages(): void {
+    const nameEn = mineral.value?.name_en
+    if (!nameEn || imagesLoading.value) return
+    if (images.value.length >= imageTotal.value) return
+    void loadImages(nameEn, images.value.length)
   }
 
   /** 关闭抽屉；不清空 mineral，便于再次打开时复用缓存。 */
@@ -35,5 +83,8 @@ export function useMineralDetail() {
     isOpen.value = false
   }
 
-  return { isOpen, mineral, loading, error, open, close }
+  return {
+    isOpen, mineral, loading, error, images, imageTotal, imagesLoading, imagesError,
+    open, close, loadMoreImages,
+  }
 }
