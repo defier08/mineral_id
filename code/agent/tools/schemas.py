@@ -1,31 +1,19 @@
 """工具入参模型：只做结构、长度与数值合法性校验。"""
 
-import base64
-import binascii
 import math
 
 from pydantic import BaseModel, Field, field_validator
 
 
 class RecognizeImageArgs(BaseModel):
-    """图片识别入参；data URL 与普通 base64 都接受。"""
+    """图片识别入参：只传本次会话内的图片编号，不传 base64。"""
 
-    image: str = Field(
+    image_id: str = Field(
         ...,
-        min_length=16,
-        max_length=8_000_000,
-        description="base64 图片，允许 data:image/...;base64, 前缀",
+        min_length=1,
+        max_length=32,
+        description="本次用户上传图片的编号，如 img_1、img_2；编号在用户消息里给出",
     )
-
-    @field_validator("image")
-    @classmethod
-    def check_base64(cls, value: str) -> str:
-        raw = value.split(",", 1)[-1]
-        try:
-            base64.b64decode(raw, validate=True)
-        except (binascii.Error, ValueError) as error:
-            raise ValueError("image 必须是合法的 base64 字符串") from error
-        return value
 
 
 class SearchMineralArgs(BaseModel):

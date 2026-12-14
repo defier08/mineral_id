@@ -10,6 +10,8 @@ from engine.spectrum_parser import parse_spectrum
 from infra.image_recognition import recognize
 from infra.mineral_repository import load_minerals
 
+from .context import session_images
+
 # 已解析序列的进程内缓存：series_id -> (反射率, 波长或 None)。
 # 完整序列动辄上千点，不放进工具返回值，避免把模型上下文挤爆；
 # 只保留最近若干条，避免长时间运行后无限增长。
@@ -17,9 +19,28 @@ _SERIES: OrderedDict[str, tuple[list[float], list[float] | None]] = OrderedDict(
 _SERIES_KEEP = 8
 
 
-# 调用现有图片识别 HTTP 适配器。
-def recognize_image(image: str) -> dict:
-    raw = image.split(",", 1)[-1]
+# 按编号识别本次会话里的图片。
+#
+# 参数:
+#     image_id: 用户消息里给出的编号，如 img_1；不传 base64 是因为它动辄
+#         几十万字符，进对话会挤爆上下文，模型也无从生成。
+# 返回:
+#     识别服务的可用状态、标签与置信度；编号不存在或内容为空时返回 error。
+def recognize_image(image_id: str) -> dict:
+    store = session_images.get()
+    if not store:
+        return {"error": "本次对话没有上传图片，无法识别。请让用户先上传图片。"}
+    image = store.get(image_id)
+    if image is None:
+        return {
+            "error": f"没有编号为 {image_id} 的图片",
+            "available_ids": list(store),
+        }
+    data_url = str(image.get("data") or "")
+    if not data_url:
+        return {"error": f"图片 {image_id} 内容为空，请让用户重新上传。"}
+
+    raw = data_url.split(",", 1)[-1]
     try:
         data = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError) as error:
@@ -27,6 +48,7 @@ def recognize_image(image: str) -> dict:
 
     result = recognize([data])
     return {
+        "image_id": image_id,
         "available": result.available,
         "message": result.message,
         "predictions": [
